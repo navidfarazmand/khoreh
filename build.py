@@ -32,7 +32,7 @@ PAGES = [
          icon='/due-by-dusk/img/icon-64.png', touch='/due-by-dusk/img/apple-touch-icon.png', image='/due-by-dusk/img/og.png',
          desc='Due by Dusk is a farming game for Android: swipe to cut crops, keep the chain going and pay the bills before sundown, across 30 farms in seven countries.',
          og_title='Due by Dusk: a little farm, a very big debt',
-         og_desc='Swipe to cut, chain for more, pay by dusk. A farming game for Android, now in testing.'),
+         og_desc='Swipe to cut, chain for more, pay by dusk. A farming game for Android, free on Google Play.'),
     dict(src='maplewick.html', out=['maplewick/index.html'], url='/maplewick/', theme='#5B2DB8',
          icon='/img/icon-64.png', touch='/img/apple-touch-icon.png', image='/img/og.png',
          desc='Maplewick is a focus app made for ADHD minds: a cozy island town that only grows while you focus. In development.',
