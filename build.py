@@ -27,7 +27,7 @@ PAGES = [
          icon='/tapestry/img/icon-64.png', touch='/tapestry/img/apple-touch-icon.png', image='/tapestry/img/og.png',
          desc='Tapestry is a yarn puzzle for Android: tap spools to unravel cosy knitted toys stitch by stitch, with colours hidden inside.',
          og_title='Tapestry: unravel cosy knitted toys',
-         og_desc='Tap a spool, watch the toy unravel. A yarn puzzle for Android, now in testing.'),
+         og_desc='Tap a spool, watch the toy unravel. A yarn puzzle for Android, free on Google Play.'),
     dict(src='due-by-dusk.html', out=['due-by-dusk/index.html'], url='/due-by-dusk/', theme='#5C4E94',
          icon='/due-by-dusk/img/icon-64.png', touch='/due-by-dusk/img/apple-touch-icon.png', image='/due-by-dusk/img/og.png',
          desc='Due by Dusk is a farming game for Android: swipe to cut crops, keep the chain going and pay the bills before sundown, across 30 farms in seven countries.',
