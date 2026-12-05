@@ -4,12 +4,13 @@ The pages in src/ are written the way the Claude artifact preview wants them (no
 each one into a full page for GitHub Pages, with its own head (title, description, icons, link preview), and writes
 the CNAME for khoreh.com.
 
-  src/home.html         -> index.html and 404.html   Khoreh: the two games
+  src/home.html         -> index.html and 404.html   Khoreh: the games
+  src/tapestry.html     -> tapestry/index.html       Tapestry, the yarn puzzle
   src/due-by-dusk.html  -> due-by-dusk/index.html    Due by Dusk, the farming game
   src/maplewick.html    -> maplewick/index.html      Maplewick, the focus game (in development)
 
-privacy.html and support.html (Maplewick's, linked from its App Store listing), due-by-dusk/privacy.html (linked from
-the Play listing) and app-ads.txt are already full files. Pages link with absolute paths (/img/..., /due-by-dusk/...),
+privacy.html and support.html (Maplewick's, linked from its App Store listing), due-by-dusk/privacy.html and
+tapestry/privacy.html (linked from the Play listings) and app-ads.txt are already full files. Pages link with absolute paths (/img/..., /due-by-dusk/...),
 so 404.html works at any depth.
 """
 import re, pathlib
@@ -19,9 +20,14 @@ SITE = 'https://khoreh.com'
 PAGES = [
     dict(src='home.html', out=['index.html'], url='/', theme='#2B1708',
          icon='/img/khoreh-icon-64.png', touch='/img/khoreh-touch.png', image='/img/khoreh-og.png',
-         desc='Khoreh makes Due by Dusk, a farming game about a very big debt, and Maplewick, a focus app for ADHD minds where your town grows while you focus.',
-         og_title='Khoreh: two little worlds',
-         og_desc='Due by Dusk, a farming game for Android, and Maplewick, a focus app for ADHD minds, in development.'),
+         desc='Khoreh makes Tapestry, a yarn puzzle about unravelling knitted toys, Due by Dusk, a farming game about a very big debt, and Maplewick, a focus app for ADHD minds where your town grows while you focus.',
+         og_title='Khoreh: three little worlds',
+         og_desc='Tapestry, a yarn puzzle, and Due by Dusk, a farming game, both for Android, and Maplewick, a focus app for ADHD minds, in development.'),
+    dict(src='tapestry.html', out=['tapestry/index.html'], url='/tapestry/', theme='#F1E4CF',
+         icon='/tapestry/img/icon-64.png', touch='/tapestry/img/apple-touch-icon.png', image='/tapestry/img/og.png',
+         desc='Tapestry is a yarn puzzle for Android: tap spools to unravel cosy knitted toys stitch by stitch, with colours hidden inside.',
+         og_title='Tapestry: unravel cosy knitted toys',
+         og_desc='Tap a spool, watch the toy unravel. A yarn puzzle for Android, now in testing.'),
     dict(src='due-by-dusk.html', out=['due-by-dusk/index.html'], url='/due-by-dusk/', theme='#5C4E94',
          icon='/due-by-dusk/img/icon-64.png', touch='/due-by-dusk/img/apple-touch-icon.png', image='/due-by-dusk/img/og.png',
          desc='Due by Dusk is a farming game for Android: swipe to cut crops, keep the chain going and pay the bills before sundown, across 30 farms in seven countries.',

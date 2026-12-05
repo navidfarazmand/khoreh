@@ -1,0 +1,1441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tapestry</title>
+<meta name="description" content="Tapestry is a yarn puzzle for Android: tap spools to unravel cosy knitted toys stitch by stitch, with colours hidden inside.">
+<meta name="theme-color" content="#F1E4CF">
+<link rel="icon" href="/tapestry/img/icon-64.png">
+<link rel="apple-touch-icon" href="/tapestry/img/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Khoreh">
+<meta property="og:title" content="Tapestry: unravel cosy knitted toys">
+<meta property="og:description" content="Tap a spool, watch the toy unravel. A yarn puzzle for Android, now in testing.">
+<meta property="og:url" content="https://khoreh.com/tapestry/">
+<meta property="og:image" content="https://khoreh.com/tapestry/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://khoreh.com/tapestry/">
+<style>html{color-scheme:light dark}body{margin:0}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap">
+<style>
+  /* The page plays one level of Tapestry: the fixed canvas is the game (a knitted toy, the slots and the lot of yarn
+     spools, drawn stitch by stitch the way the game knits them) and, as you scroll, a spool is tapped, the toy unravels,
+     colours show up inside, a spool waits, a key opens a lock, the end speeds up and the toy is done. The cards only say
+     what you are seeing, in a line or two. */
+  :root {
+    --oat: #F1E4CF; --ink: #4E3423; --ink-2: #86644A; --card: #FFF8EE; --edge: #D9B896; --stitch: rgba(184, 136, 92, .55);
+    --honey: #F3BD45; --honey-2: #E3A62F; --honey-d: #B47D22; --sage: #6E9C77; --sage-d: #4F7657; --coral: #E2705A;
+    --pill: #4E3423; --pill-ink: #FFF3E2;
+    --display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+    --body: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --card: #2C221B; --ink: #F6EADB; --ink-2: #D9BFA2; --edge: #120C08; --stitch: rgba(246, 226, 200, .22); --oat: #2A211A; --pill: #F6EADB; --pill-ink: #3A281B; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --card: #2C221B; --ink: #F6EADB; --ink-2: #D9BFA2; --edge: #120C08; --stitch: rgba(246, 226, 200, .22); --oat: #2A211A; --pill: #F6EADB; --pill-ink: #3A281B; color-scheme: dark; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { background: var(--oat); color: var(--ink); font: 700 1.06rem/1.5 var(--body); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; border-radius: 12px; }
+  #scene, #ui { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #scene { z-index: 0; }
+  #ui { z-index: 2; pointer-events: none; }
+  /* without WebGL: a still picture of the game */
+  .still #scene { display: none; }
+  .still body { background: url("/tapestry/img/poster.webp") 72% 30% / cover no-repeat fixed, var(--oat); }
+
+  /* header */
+  .top { position: fixed; top: 0; left: 0; right: 0; z-index: 6; padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); pointer-events: none; }
+  .bar { pointer-events: auto; max-width: 74rem; margin: 0 auto; display: flex; align-items: center; gap: 1rem; padding: .4rem .45rem; background: var(--card); border-radius: 18px; box-shadow: 0 4px 0 var(--edge), 0 14px 26px -18px rgba(80, 50, 20, .5); }
+  /* the studio's mark, then the game: K / Tapestry. The K goes back to khoreh.com. */
+  .home { flex: none; display: block; width: 2.15rem; height: 2.15rem; border-radius: 10px; transition: transform .15s ease; }
+  .home svg { width: 100%; height: 100%; display: block; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .home { box-shadow: 0 0 0 2px rgba(255, 194, 61, .35); } }
+  :root[data-theme="dark"] .home { box-shadow: 0 0 0 2px rgba(255, 194, 61, .35); }
+  .home:hover { transform: translateY(-1px) rotate(-6deg); }
+  .slash { flex: none; width: 2px; height: 1.5rem; margin-inline: -.35rem; border-radius: 2px; background: var(--ink-2); opacity: .45; transform: rotate(18deg); }
+  .brand { display: inline-flex; align-items: center; gap: .6rem; font: 700 1.4rem/1 var(--display); text-decoration: none; color: var(--ink); min-width: 0; white-space: nowrap; }
+  .brand img { width: 2.15rem; height: 2.15rem; border-radius: 10px; display: block; }
+  .nav { display: flex; gap: 1.3rem; margin-left: auto; font: 600 1rem/1 var(--display); }
+  .nav a { text-decoration: none; color: var(--ink-2); }
+  .nav a:hover { color: var(--ink); }
+  @media (max-width: 760px) { .nav { display: none; } .bar .btn { margin-left: auto; } }
+  @media (max-width: 400px) { .bar { gap: .7rem; } .brand { font-size: 1.15rem; gap: .45rem; } .brand img { width: 1.8rem; height: 1.8rem; } .home { width: 1.9rem; height: 1.9rem; } }
+
+  /* buttons: felt, like the game's (soft colour, a darker edge under it, no outline) */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; background: linear-gradient(var(--honey), var(--honey-2)); color: #3D2716; font: 700 1.12rem/1 var(--display); padding: .85rem 1.2rem .82rem; border: 0; border-radius: 16px; box-shadow: 0 4px 0 var(--honey-d), 0 10px 18px -10px rgba(90, 55, 20, .55); text-decoration: none; white-space: nowrap; transition: transform .1s ease, box-shadow .1s ease; }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 5px 0 var(--honey-d), 0 12px 20px -10px rgba(90, 55, 20, .55); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--honey-d); }
+  .btn.cream { background: linear-gradient(#FFF9F0, #F4E8D6); box-shadow: 0 4px 0 #CDB08C, 0 10px 18px -10px rgba(90, 55, 20, .45); }
+  .btn.cream:hover { box-shadow: 0 5px 0 #CDB08C, 0 12px 20px -10px rgba(90, 55, 20, .45); }
+  .btn.cream:active { box-shadow: 0 1px 0 #CDB08C; }
+  .btn.sage { background: linear-gradient(#6F9E78, var(--sage-d)); color: #FFFFFF; box-shadow: 0 4px 0 #3C5C43, 0 10px 18px -10px rgba(40, 70, 45, .6); }
+  .btn.sage:hover { box-shadow: 0 5px 0 #3C5C43, 0 12px 20px -10px rgba(40, 70, 45, .6); }
+  .btn.sage:active { box-shadow: 0 1px 0 #3C5C43; }
+  .btn.sm { font-size: 1rem; padding: .62rem .95rem .6rem; box-shadow: 0 3px 0 var(--honey-d); }
+  .btn svg { width: 1.05em; height: 1.05em; flex: none; }
+  .btn .n { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: rgba(61, 39, 22, .88); color: #FFE7B0; font-size: .78em; }
+  .btn.sage .n { background: rgba(255, 255, 255, .92); color: var(--sage-d); }
+
+  /* chapters */
+  main { position: relative; z-index: 3; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .ch { min-height: 112vh; min-height: 112svh; display: flex; align-items: center; padding-block: 12vh; max-width: 74rem; margin: 0 auto; }
+  /* a felt card with a stitched edge, like the game's panels */
+  .card { position: relative; width: min(28rem, 100%); background: radial-gradient(rgba(150, 110, 70, .07) 1px, transparent 1.3px) 0 0 / 5px 5px, var(--card); border-radius: 26px; box-shadow: 0 5px 0 var(--edge), 0 26px 44px -26px rgba(90, 60, 30, .55); padding: clamp(1.25rem, 2.4vw, 1.8rem); display: grid; gap: .6rem; min-width: 0; }
+  .card::before { content: ""; position: absolute; inset: 8px; border: 2px dashed var(--stitch); border-radius: 19px; pointer-events: none; }
+  .card > * { margin: 0; min-width: 0; position: relative; }
+  @media (min-width: 960px), (min-width: 640px) and (min-aspect-ratio: 13/10) { .card { width: min(28rem, 38vw); } }
+  @media (max-width: 959px) and (max-aspect-ratio: 13/10), (max-width: 639px) {
+    .ch { align-items: flex-end; min-height: 118vh; min-height: 118svh; padding-block: 66vh 3vh; padding-block: 66svh 3svh; }
+    .card { border-radius: 22px; }
+  }
+  .step { display: inline-flex; align-items: center; gap: .5rem; font: 600 .82rem/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--coral); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .step { color: #F39A84; } }
+  :root[data-theme="dark"] .step { color: #F39A84; }
+  .step b { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--coral); color: #FFF6EC; font: 700 1rem/1 var(--display); letter-spacing: 0; box-shadow: 0 2px 0 #A84E3C; }
+  h2 { font: 700 clamp(2rem, 4vw, 2.85rem)/1.02 var(--display); letter-spacing: -.005em; text-wrap: balance; color: var(--ink); }
+  .line { font-size: 1.1rem; line-height: 1.45; color: var(--ink-2); max-width: 28em; }
+  .fine { font-size: .92rem; color: var(--ink-2); }
+
+  /* the opening: the game's name over the toy */
+  .hero { min-height: 100vh; min-height: 100svh; padding-block: 7rem 4rem; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1.1rem; }
+  .hero-copy { display: grid; gap: 1rem; justify-items: start; }
+  /* the logo: each letter its own colour of wool, with depth from a darker edge under it and never an outline */
+  .logo { margin: 0; font: 800 clamp(4rem, 9vw, 7rem)/.9 "Baloo 2", var(--display); letter-spacing: -.01em; display: flex; }
+  .logo span { display: inline-block; color: var(--c); text-shadow: 0 .045em 0 var(--d), 0 .09em 0 var(--d), 0 .16em .18em rgba(70, 40, 15, .28); transform: rotate(var(--r)); }
+  .js .logo span { animation: drop .7s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(.2s + var(--i) * 60ms); }
+  @keyframes drop { from { translate: 0 -.6em; scale: 1 1.1; opacity: 0; } 60% { opacity: 1; } to { translate: none; scale: none; } }
+  @media (prefers-reduced-motion: reduce) { .js .logo span { animation: none; } }
+  .yarn-line { display: block; width: min(21rem, 70vw); height: auto; margin-top: -.35rem; }
+  .pill { margin: 0; display: inline-block; background: var(--pill); color: var(--pill-ink); font: 600 clamp(1.02rem, 1.6vw, 1.22rem)/1.2 var(--display); padding: .62rem 1.15rem; border-radius: 999px; }
+  .ctas { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+  .hint { margin: 0; display: inline-flex; align-items: center; gap: .55rem; font: 600 .86rem/1.2 var(--display); color: #FFF3E2; background: rgba(78, 52, 35, .78); padding: .5rem .9rem; border-radius: 999px; }
+  .hint i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--honey); box-shadow: 0 0 0 0 rgba(243, 189, 69, .6); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 .6rem transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  @media (prefers-reduced-motion: reduce) { .hint i { animation: none; } }
+  @media (max-width: 959px) and (max-aspect-ratio: 13/10), (max-width: 639px) {
+    .hero { justify-content: flex-end; padding-block: 60svh 1.2rem; gap: .8rem; }
+    .hero-copy { gap: .7rem; }
+    .logo { font-size: clamp(3.4rem, 17vw, 4.6rem); }
+  }
+  /* a short phone: a smaller title and no scroll hint, so the opening words stay under the game */
+  @media (max-width: 959px) and (max-aspect-ratio: 13/10) and (max-height: 760px), (max-width: 639px) and (max-height: 760px) {
+    .hero { gap: .5rem; padding-bottom: .9rem; } .hero-copy { gap: .5rem; }
+    .logo { font-size: clamp(3rem, 14vw, 3.8rem); } .yarn-line { margin-top: -.5rem; width: min(15rem, 60vw); }
+    .pill { font-size: 1rem; padding: .5rem .95rem; } .hint { display: none; }
+  }
+
+  /* the toys chapter stays on screen while the toys go by */
+  .ch.toys { min-height: 330vh; min-height: 330svh; align-items: flex-start; }
+  .toys .card { position: sticky; top: calc(50vh - 8rem); }
+  @media (max-width: 959px) and (max-aspect-ratio: 13/10), (max-width: 639px) { .toys .card { top: 64svh; } .ch.toys { padding-block: 60svh 6svh; } }
+  .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .2rem; padding: 0; list-style: none; }
+  .chips li { font: 600 .9rem/1 var(--display); padding: .45rem .7rem .42rem; border-radius: 999px; color: var(--ink-2); box-shadow: inset 0 0 0 2px var(--edge); transition: background .2s, color .2s, box-shadow .2s; }
+  .chips li.on { background: var(--honey); color: #3D2716; box-shadow: inset 0 0 0 2px var(--honey-d); }
+
+  @media (max-height: 520px) and (min-aspect-ratio: 13/10) {
+    .hero { padding-block: 5.2rem 1.5rem; gap: .7rem; } .hero-copy { gap: .6rem; } .logo { font-size: 3.4rem; }
+    .ch { padding-block: 18vh 8vh; } .card { padding: .95rem 1.15rem; gap: .4rem; } h2 { font-size: 1.75rem; } .line { font-size: .98rem; }
+    .toys .card { top: 4.6rem; } .btn { font-size: 1rem; padding: .65rem .95rem .62rem; }
+  }
+  .end .card { width: min(32rem, 100%); }
+  @media (min-width: 960px), (min-width: 640px) and (min-aspect-ratio: 13/10) { .end .card { width: min(32rem, 42vw); } }
+  .end .ctas { flex-direction: column; align-items: stretch; }
+  .end .btn { justify-content: flex-start; }
+
+  footer { position: relative; z-index: 3; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
+  .foot { max-width: 74rem; margin: 0 auto; display: flex; flex-wrap: wrap; gap: .7rem 1.5rem; align-items: center; background: var(--card); box-shadow: 0 4px 0 var(--edge); border-radius: 18px; padding: .9rem 1.2rem; font-size: .92rem; color: var(--ink-2); }
+  .foot b { color: var(--ink); font: 700 1.15rem/1 var(--display); }
+  .foot nav { display: flex; gap: 1.2rem; margin-left: auto; flex-wrap: wrap; }
+  .foot a { text-decoration: none; font-weight: 800; color: var(--ink); }
+  .foot a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="ui" aria-hidden="true"></canvas>
+<header class="top">
+  <div class="bar">
+    <a class="home" href="/" aria-label="Khoreh: all games" title="Khoreh: all games"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="11" fill="#2B1708"/><path fill="#FFC23D" d="M12 9h6v9.2L25.4 9h7.1l-8.7 10.4L33 31h-7.4l-6.3-8.2-1.3 1.5V31h-6z"/></svg></a><span class="slash" aria-hidden="true"></span>
+    <a class="brand" href="#top" aria-label="Tapestry, back to the top"><img src="/tapestry/img/icon-64.png" alt="" width="64" height="64">Tapestry</a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#tap">How it plays</a>
+      <a href="#toys">Toys</a>
+    </nav>
+    <a class="btn sm" href="#join">Join the test</a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="ch hero" aria-labelledby="h-hero">
+    <div class="hero-copy" data-stage="0">
+      <h1 class="logo" id="h-hero" aria-label="Tapestry">Tapestry</h1>
+      <svg class="yarn-line" viewBox="0 0 300 26" aria-hidden="true"><path d="M6 15 C 50 2, 90 26, 140 12 S 230 4, 294 16" fill="none" stroke="#E2705A" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="10 8"/></svg>
+      <p class="pill">Unravel cosy knitted toys.</p>
+      <div class="ctas">
+        <a class="btn" href="#join"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/></svg>Join the test</a>
+        <a class="btn cream" href="#tap">How it plays</a>
+      </div>
+    </div>
+    <p class="hint"><i aria-hidden="true"></i><span>Scroll to play a level</span></p>
+  </section>
+
+  <section class="ch" id="tap" aria-labelledby="h-tap">
+    <div class="card" data-stage="1">
+      <p class="step"><b>1</b>Tap</p>
+      <h2 id="h-tap">Tap a spool.</h2>
+      <p class="line">Only a spool with nothing in front of it can slide out.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="pull" aria-labelledby="h-pull">
+    <div class="card" data-stage="2">
+      <p class="step"><b>2</b>Pull</p>
+      <h2 id="h-pull">Watch it unravel.</h2>
+      <p class="line">Each spool pulls its own colour off the toy, stitch by stitch.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="inside" aria-labelledby="h-inside">
+    <div class="card" data-stage="3">
+      <p class="step"><b>3</b>Layers</p>
+      <h2 id="h-inside">Colours hide inside.</h2>
+      <p class="line">The stitches underneath come free once the ones on top are gone.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="wait" aria-labelledby="h-wait">
+    <div class="card" data-stage="4">
+      <p class="step"><b>4</b>Plan</p>
+      <h2 id="h-wait">Don't get stuck.</h2>
+      <p class="line">A spool waits while its colour is covered. If every slot is waiting, the level is lost.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="tricks" aria-labelledby="h-tricks">
+    <div class="card" data-stage="5">
+      <p class="step"><b>5</b>Tricks</p>
+      <h2 id="h-tricks">Mystery spools and keys.</h2>
+      <p class="line">A grey spool shows its colour once it can move. A key opens its lock.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="finish" aria-labelledby="h-finish">
+    <div class="card" data-stage="6">
+      <p class="step"><b>6</b>Finish</p>
+      <h2 id="h-finish">Unravel it all.</h2>
+      <p class="line">Near the end the last spools hop in by themselves, and the toy is done.</p>
+    </div>
+  </section>
+
+  <section class="ch toys" id="toys" aria-labelledby="h-toys">
+    <div class="card pin" data-stage="7">
+      <p class="step"><b>7</b>Toys</p>
+      <h2 id="h-toys">New toys as you go.</h2>
+      <p class="line">Each one knitted stitch by stitch, with colours inside.</p>
+      <ul class="chips" id="chips" aria-label="Some of the toys">
+        <li class="on">Duck</li><li>Mushroom</li><li>Apple</li><li>Rocket</li><li>Mug</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="ch end" id="join" aria-labelledby="h-join">
+    <div class="card" data-stage="8">
+      <p class="step">Free on Android</p>
+      <h2 id="h-join">Join the test.</h2>
+      <div class="ctas">
+        <a class="btn" href="https://groups.google.com/g/tapestry-testers"><span class="n">1</span>Join the testers group</a>
+        <a class="btn sage" href="https://play.google.com/apps/testing/com.khoreh.tapestry"><span class="n">2</span>Get it on Google Play</a>
+      </div>
+      <p class="fine">No account needed. Testers try every new version first.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot">
+    <b>Tapestry</b>
+    <span>© 2026 Khoreh</span>
+    <nav aria-label="About">
+      <a href="/tapestry/privacy.html">Privacy</a>
+      <a href="mailto:info@khoreh.com">info@khoreh.com</a>
+      <a href="/">All games</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(() => {
+  document.documentElement.classList.add('js');
+  // the logo: each letter its own colour of wool (the game's logo colours), a little tilted
+  const LOGO = [['#FF5FA2', '#C24A7D', -4], ['#FFB52E', '#C08720', 3], ['#FFCF3A', '#B8922A', -2], ['#5FD16A', '#3E9447', 4], ['#2CCFC0', '#1E9488', -3], ['#4FA2FF', '#3672BC', 2], ['#A173FF', '#7652C0', -4], ['#FF6F5C', '#BF5040', 3]];
+  const logo = document.querySelector('.logo');
+  if (logo) { const t = logo.textContent.trim(); logo.textContent = ''; [...t].forEach((ch, i) => { const s = document.createElement('span'); s.textContent = ch; s.setAttribute('aria-hidden', 'true'); const [c, d, r] = LOGO[i % LOGO.length]; s.style.cssText = `--c:${c};--d:${d};--r:${r}deg;--i:${i}`; logo.append(s); }); }
+
+
+  // ---- the toys: each one is a shape (a signed distance, in stitches) and its colours, knitted the way the game knits
+  // them: one V stitch per part of the filled object, laid on a smooth surface, with layers going inward.
+  const PAL = { pink: [240, 128, 176], red: [218, 62, 70], orange: [240, 140, 56], yellow: [240, 200, 72], green: [96, 180, 74], teal: [44, 184, 196], blue: [56, 98, 214], purple: [146, 100, 214], brown: [140, 92, 62], white: [238, 234, 226], black: [52, 54, 66], peach: [240, 190, 150], cream: [240, 228, 206] };
+  const COLS = Object.keys(PAL);
+  const hyp3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z), hyp2 = (x, y) => Math.sqrt(x * x + y * y);
+  const sSphere = (x, y, z, cx, cy, cz, r) => hyp3(x - cx, y - cy, z - cz) - r;
+  function sEll(x, y, z, cx, cy, cz, rx, ry, rz) {
+    const px = (x - cx) / rx, py = (y - cy) / ry, pz = (z - cz) / rz, k0 = hyp3(px, py, pz), k1 = hyp3(px / rx, py / ry, pz / rz);
+    return k1 < 1e-6 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
+  }
+  function sCap(x, y, z, ax, ay, az, bx, by, bz, r) {
+    const pax = x - ax, pay = y - ay, paz = z - az, bax = bx - ax, bay = by - ay, baz = bz - az;
+    const h = Math.max(0, Math.min(1, (pax * bax + pay * bay + paz * baz) / (bax * bax + bay * bay + baz * baz)));
+    return hyp3(pax - bax * h, pay - bay * h, paz - baz * h) - r;
+  }
+  function sCylY(x, y, z, cx, cy, cz, r, h) {
+    const dx = hyp2(x - cx, z - cz) - r, dy = Math.abs(y - cy) - h;
+    return Math.min(Math.max(dx, dy), 0) + hyp2(Math.max(dx, 0), Math.max(dy, 0));
+  }
+  function sTorusZ(x, y, z, cx, cy, cz, R, r) { const q = hyp2(x - cx, y - cy) - R; return hyp2(q, z - cz) - r; }
+  const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+  const smax = (a, b, k) => -smin(-a, -b, k);
+
+  function duckToy(hat) {
+    return {
+      name: 'Duck', box: hat ? [-16, 15, -11, 16, -10, 10] : [-16, 15, -11, 13, -10, 10],
+      sdf(x, y, z) {
+        let b = sEll(x, y, z, 1.6, -2.6, 0, 10.6, 6.6, 7.9);
+        b = smax(b, -(y + 8.6), 1.6);                                   // a flat bottom to sit on
+        const tail = sEll(x, y, z, 9.6, 1.4, 0, 3.8, 4.2, 4.2);          // the tail, up at the back
+        b = smin(b, tail, 3.2);
+        const wings = Math.min(sEll(x, y, z, 3.2, -1.6, 6.9, 5.4, 3.2, 1.9), sEll(x, y, z, 3.2, -1.6, -6.9, 5.4, 3.2, 1.9));
+        b = smin(b, wings, 1.2);
+        const head = sSphere(x, y, z, -5.2, 5.4, 0, 6.1);
+        b = smin(b, head, 3.4);
+        if (hat) {
+          const cap = smax(sSphere(x, y, z, -5.2, 5.9, 0, 6.75), -(y - 7.6), 0.8);
+          const pom = sSphere(x, y, z, -5.2, 13.5, 0, 2.0);
+          b = Math.min(smin(b, cap, 0.6), smin(cap, pom, 0.9));
+        }
+        const beak = sEll(x, y, z, -11.4, 3.4, 0, 3.6, 1.6, 3.1);
+        return smin(b, beak, 0.9);
+      },
+      color(x, y, z, layer) {
+        if (layer === 0) {
+          if (sEll(x, y, z, -11.4, 3.4, 0, 3.6, 1.6, 3.1) < 0.55 && x < -9.2) return 'orange';
+          if (hat && y > 11.6) return 'white';                           // the pompom
+          if (hat && y > 7.6) return y < 8.9 ? 'white' : 'blue';         // the beanie, white rim
+          if (sSphere(x, y, z, -8.6, 5.3, 3.1, 1.6) < 0 || sSphere(x, y, z, -8.6, 5.3, -3.1, 1.6) < 0) return 'black';
+          return 'yellow';
+        }
+        return layer === 1 ? 'pink' : layer === 2 ? 'teal' : 'purple';
+      },
+    };
+  }
+
+  const TOYS = {
+    // the duck from the game's icon (yellow, orange beak, dark eyes), here in a blue beanie with a white rim and pompom.
+    // Inside, layer under layer: pink, then teal, then a purple middle (colours hide inside, as in the game).
+    duck: duckToy(true),
+    // the same duck without its hat, as on the game's icon
+    plainDuck: duckToy(false),
+    mushroom: {
+      name: 'Mushroom', box: [-14, 14, -12, 12, -14, 14],
+      sdf(x, y, z) {
+        const cap = smax(sEll(x, y, z, 0, 1.4, 0, 12.4, 8.4, 12.4), -(y + 0.6), 1.8);
+        const stem = sCylY(x, y, z, 0, -5.6, 0, 5.0, 5.4) - 0.8;
+        return smin(cap, stem, 1.6);
+      },
+      color(x, y, z) {
+        if (y < 0.2) return 'cream';
+        const spots = [[0.2, 1, 0.1], [0.75, 0.45, 0.45], [-0.55, 0.55, 0.62], [-0.3, 0.42, -0.85], [0.55, 0.4, -0.72], [0.98, 0.2, -0.05], [-0.95, 0.25, -0.1]];
+        const l = hyp3(x, y - 1.4, z) || 1;
+        for (const [a, b, c] of spots) { const m = hyp3(a, b, c); if ((x * a + (y - 1.4) * b + z * c) / (l * m) > 0.955) return 'white'; }
+        return 'red';
+      },
+    },
+    apple: {
+      name: 'Apple', box: [-13, 13, -12, 15, -13, 13],
+      sdf(x, y, z) {
+        const r = hyp2(x, z);
+        let a = sEll(x, y, z, 0, 0, 0, 10.8, 10.2, 10.8);
+        a = smax(a, -sEll(r, y, 0, 0, 10.2, 0, 4.4, 3.2, 9), 2.2);       // the dimple on top
+        a = smax(a, -sEll(r, y, 0, 0, -10.6, 0, 3.4, 2.0, 9), 1.6);     // and underneath
+        const stem = sCap(x, y, z, 0, 6.5, 0, 0.8, 12.4, 0, 1.15);
+        const leaf = sEll(x, y, z, 3.4, 11.2, 0, 3.4, 0.9, 1.9);
+        return Math.min(a, smin(stem, leaf, 0.6));
+      },
+      color(x, y, z) {
+        if (sEll(x, y, z, 3.4, 11.2, 0, 3.4, 0.9, 1.9) < 0.4 && x > 1.4) return 'green';
+        if (y > 7.6 && hyp2(x, z) < 2.4) return 'brown';
+        return 'red';
+      },
+    },
+    rocket: {
+      name: 'Rocket', box: [-12, 12, -16, 17, -12, 12],
+      sdf(x, y, z) {
+        let b = sEll(x, y, z, 0, 1.8, 0, 6.6, 13.4, 6.6);
+        b = smax(b, -(y + 9.6), 1.2);
+        const fins = Math.min(
+          Math.max(Math.abs(z) - 1.2, sCap(x, y, z, 5.2, -7.4, 0, 10.2, -12.4, 0, 2.2)),
+          Math.max(Math.abs(z) - 1.2, sCap(x, y, z, -5.2, -7.4, 0, -10.2, -12.4, 0, 2.2)),
+          Math.max(Math.abs(x) - 1.2, sCap(x, y, z, 0, -7.4, 5.2, 0, -12.4, 10.2, 2.2)),
+          Math.max(Math.abs(x) - 1.2, sCap(x, y, z, 0, -7.4, -5.2, 0, -12.4, -10.2, 2.2)));
+        return smin(b, fins, 1.4);
+      },
+      color(x, y, z) {
+        if (y > 9.2) return 'red';
+        if (y < -6.6 && hyp2(x, z) > 4.6) return 'red';
+        if (y < -8.4) return 'orange';
+        if (sSphere(x, y, z, 0, 3.4, 6.4, 2.9) < 0 || sSphere(x, y, z, 0, 3.4, -6.4, 2.9) < 0) return 'blue';
+        if (Math.abs(y + 2.6) < 0.9) return 'red';
+        return 'white';
+      },
+    },
+    mug: {
+      name: 'Mug', box: [-14, 17, -12, 12, -12, 12],
+      sdf(x, y, z) {
+        let m = sCylY(x, y, z, 0, 0, 0, 8.4, 9.0) - 1.2;
+        m = smax(m, -(sCylY(x, y, z, 0, 6.6, 0, 6.2, 6.0)), 1.0);      // the inside, open at the top
+        const handle = sTorusZ(x, y, z, 9.4, 0.6, 0, 4.6, 1.7);
+        return smin(m, Math.max(handle, -(x - 8.0)), 0.8);
+      },
+      color(x, y, z) {
+        if (y > 4.4 && hyp2(x, z) < 7.0) return 'brown';           // cocoa inside
+        if (x > 8.6) return 'cream';
+        const hx = -z, hy = y + 0.4;                                     // a heart on the front
+        if (x < -4 && Math.abs(hx) < 8) { const u = hx / 4.4, v = hy / 4.4 + 0.25, q = u * u + v * v - 1; if (q * q * q - u * u * v * v * v < 0) return 'pink'; }
+        return 'cream';
+      },
+    },
+  };
+
+  // knit a toy: the filled voxels, their layers (a 3-4-5 chamfer distance from outside), and one stitch per voxel on a
+  // smooth shell, with its normal and the way its column runs
+  function knit(D0, sc = 1) {
+    const def = sc === 1 ? D0 : { name: D0.name, box: D0.box.map((v) => Math.round(v * sc + Math.sign(v))), sdf: (x, y, z) => D0.sdf(x / sc, y / sc, z / sc) * sc, color: (x, y, z, l) => D0.color(x / sc, y / sc, z / sc, l) };
+    const [x0, x1, y0, y1, z0, z1] = def.box, NX = x1 - x0 + 2, NY = y1 - y0 + 2, NZ = z1 - z0 + 2, NN = NX * NY * NZ;
+    const at = (i, j, k) => i + NX * (j + NY * k);
+    const cx = (i) => x0 + i - 0.5, cy = (j) => y0 + j - 0.5, cz = (k) => z0 + k - 0.5;
+    const solid = new Uint8Array(NN);
+    for (let k = 1; k < NZ - 1; k++) for (let j = 1; j < NY - 1; j++) for (let i = 1; i < NX - 1; i++) if (def.sdf(cx(i), cy(j), cz(k)) < 0) solid[at(i, j, k)] = 1;
+    // chamfer distance to the nearest empty voxel (3 face, 4 edge, 5 corner)
+    const D = new Int32Array(NN); for (let n = 0; n < NN; n++) D[n] = solid[n] ? 1e6 : 0;
+    const OFF = []; for (let dk = -1; dk <= 1; dk++) for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const s = Math.abs(di) + Math.abs(dj) + Math.abs(dk); if (s) OFF.push([di, dj, dk, s === 1 ? 3 : s === 2 ? 4 : 5]); }
+    const before = OFF.filter(([a, b, c]) => c < 0 || (c === 0 && (b < 0 || (b === 0 && a < 0)))), after = OFF.filter((o) => !before.includes(o));
+    for (let pass = 0; pass < 2; pass++) {
+      const offs = pass ? after : before;
+      for (let kk = 1; kk < NZ - 1; kk++) for (let jj = 1; jj < NY - 1; jj++) for (let ii = 1; ii < NX - 1; ii++) {
+        const k = pass ? NZ - 1 - kk : kk, j = pass ? NY - 1 - jj : jj, i = pass ? NX - 1 - ii : ii, n = at(i, j, k);
+        if (!solid[n]) continue;
+        let d = D[n];
+        for (const [a, b, c, w] of offs) { const v = D[at(i + a, j + b, k + c)] + w; if (v < d) d = v; }
+        D[n] = d;
+      }
+    }
+    const idx = new Int32Array(NN).fill(-1), S = [];
+    for (let k = 1; k < NZ - 1; k++) for (let j = 1; j < NY - 1; j++) for (let i = 1; i < NX - 1; i++) {
+      const n = at(i, j, k); if (!solid[n]) continue;
+      const x = cx(i), y = cy(j), z = cz(k), layer = Math.max(0, Math.floor(D[n] / 3) - 1), e = 0.5;
+      let gx = def.sdf(x + e, y, z) - def.sdf(x - e, y, z), gy = def.sdf(x, y + e, z) - def.sdf(x, y - e, z), gz = def.sdf(x, y, z + e) - def.sdf(x, y, z - e);
+      let gl = hyp3(gx, gy, gz); if (gl < 1e-6) { gx = 0; gy = 1; gz = 0; gl = 1; } gx /= gl; gy /= gl; gz /= gl;
+      // sit on a smooth shell at this layer's depth (no voxel steps)
+      const mv = Math.max(-0.8, Math.min(0.8, -def.sdf(x, y, z) - (layer + 0.42)));
+      const px = x + gx * mv, py = y + gy * mv, pz = z + gz * mv;
+      // the column runs up the toy; near the top and bottom it turns to run toward the middle, like rounds
+      let ux = -gy * gx, uy = 1 - gy * gy, uz = -gy * gz;
+      const rl = hyp2(x, z) || 1, rx = x / rl, rz = z / rl, rd = rx * gx + rz * gz;
+      let vx = (rx - rd * gx) * (gy > 0 ? -1 : 1), vy = -rd * gy * (gy > 0 ? -1 : 1), vz = (rz - rd * gz) * (gy > 0 ? -1 : 1);
+      const t = Math.max(0, Math.min(1, (Math.abs(gy) - 0.72) / 0.22)), ul = hyp3(ux, uy, uz) || 1, vl = hyp3(vx, vy, vz) || 1;
+      ux = ux / ul * (1 - t) + vx / vl * t; uy = uy / ul * (1 - t) + vy / vl * t; uz = uz / ul * (1 - t) + vz / vl * t;
+      let uu = hyp3(ux, uy, uz); if (uu < 1e-4) { ux = 1 - gx * gx; uy = -gx * gy; uz = -gx * gz; uu = hyp3(ux, uy, uz) || 1; }
+      idx[n] = S.length;
+      S.push({ i, j, k, x, y, z, px, py, pz, nx: gx, ny: gy, nz: gz, ux: ux / uu, uy: uy / uu, uz: uz / uu, layer, col: def.color(x, y, z, layer), n18: null, nf: null });
+    }
+    const N = S.length, layer = new Uint8Array(N), col = new Uint8Array(N), nf = new Int32Array(N * 6), n26 = new Int32Array(N * 26);
+    const F6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const N26 = OFF.map(([a, b, c, w]) => [a, b, c, w]);
+    S.forEach((s, q) => {
+      layer[q] = s.layer; col[q] = COLS.indexOf(s.col);
+      F6.forEach(([a, b, c], m) => { nf[q * 6 + m] = idx[at(s.i + a, s.j + b, s.k + c)]; });
+      N26.forEach(([a, b, c], m) => { n26[q * 26 + m] = idx[at(s.i + a, s.j + b, s.k + c)]; });
+    });
+    // big-scale occlusion as the stitch will be when it is first uncovered: rays through the toy as it is at its own
+    // layer and deeper (outer layers already gone)
+    const DIRS = []; for (const [a, b, c] of OFF) { const l = hyp3(a, b, c); DIRS.push([a / l, b / l, c / l]); }
+    const aoS = new Float32Array(N);
+    S.forEach((s, q) => {
+      let occ = 0, tot = 0;
+      for (const [a, b, c] of DIRS) {
+        const w = a * s.nx + b * s.ny + c * s.nz; if (w < 0.2) continue;
+        tot += w; let hit = 0;
+        for (let st = 1.6; st <= 7.5; st += 0.9) {
+          const ii = Math.round(s.x + a * st - x0 + 0.5), jj = Math.round(s.y + b * st - y0 + 0.5), kk = Math.round(s.z + c * st - z0 + 0.5);
+          if (ii < 0 || jj < 0 || kk < 0 || ii >= NX || jj >= NY || kk >= NZ) break;
+          const o = idx[at(ii, jj, kk)]; if (o >= 0 && S[o].layer >= s.layer) { hit = 1 - (st - 1.6) / 9; break; }
+        }
+        occ += w * hit;
+      }
+      aoS[q] = tot ? 1 - 0.62 * Math.min(1, occ / tot) : 1;
+    });
+    const count = {}; for (let q = 0; q < N; q++) count[COLS[col[q]]] = (count[COLS[col[q]]] || 0) + 1;
+    // the stitches within two steps of each one (an inner stitch waits while an outer one is that close: the outer rows
+    // never stand as a thin wall over a hollow)
+    const n2 = []; for (let c = -2; c <= 2; c++) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const d = a * a + b * b + c * c; if (d && d <= 5) n2.push([a, b, c]); }
+    const near2 = S.map((s) => { const l = []; for (const [a, b, c] of n2) { const o = idx[at(s.i + a, s.j + b, s.k + c)]; if (o >= 0) l.push(o); } return Int32Array.from(l); });
+    return { name: def.name, S, N, layer, col, nf, n26, N26, near2, aoS, count, maxLayer: Math.max(...layer) };
+  }
+
+  // ---- the level the page plays: the duck, a lot of yarn-tile spools, the open slots
+  // rotation of the toy while it is played: it turns slowly, and spools pull from the side facing you
+  const YAW0 = 0.7, YAW_SPEED = 0.22, PITCH = 0.2;
+  const yawAt = (t) => YAW0 + t * YAW_SPEED;
+  // the way you look at the toy, in its own space, at story time t
+  function viewDir(t) { const a = yawAt(t), c = Math.cos(PITCH), s = Math.sin(PITCH); return [-Math.sin(a) * c, s, Math.cos(a) * c]; }
+
+  // which stitches can go: on top, not under a stitch of an outer layer
+  function makeState(T) {
+    const N = T.N, solid = new Uint8Array(N).fill(1);
+    const covered = (q) => { const L = T.layer[q], nb = T.near2[q]; for (let m = 0; m < nb.length; m++) { const o = nb[m]; if (solid[o] && T.layer[o] < L) return true; } return false; };
+    // would taking q leave a piece hanging? Pieces join only through faces: q may go only if the stitches beside it still
+    // reach each other without it.
+    const mark = new Int32Array(N), queue = new Int32Array(N); let stamp = 0;
+    function safe(q) {
+      const nb = []; for (let m = 0; m < 6; m++) { const o = T.nf[q * 6 + m]; if (o >= 0 && solid[o]) nb.push(o); }
+      if (nb.length <= 1) return true;
+      stamp++; let head = 0, tail = 0, found = 1; queue[tail++] = nb[0]; mark[nb[0]] = stamp; mark[q] = stamp;
+      const want = new Set(nb.slice(1));
+      while (head < tail) {
+        const p = queue[head++];
+        for (let m = 0; m < 6; m++) {
+          const o = T.nf[p * 6 + m]; if (o < 0 || !solid[o] || mark[o] === stamp) continue;
+          mark[o] = stamp; queue[tail++] = o;
+          if (want.has(o) && ++found === nb.length) return true;
+        }
+      }
+      return false;
+    }
+    return { solid, covered, safe, take(q) { solid[q] = 0; }, put(q) { solid[q] = 1; } };
+  }
+
+  // the stitch a spool takes next: carry on along the row it is on, else start the top row of the outermost layer on the
+  // side facing you; never one that is covered, and none that would leave a piece hanging while another can go
+  function pickNext(T, st, colour, last, prevDir, t, near = last) {
+    const v = viewDir(t);
+    const ok = (q) => st.solid[q] && T.col[q] === colour && !st.covered(q);
+    const first = (list) => { list.sort((a, b) => b[1] - a[1]); for (const [q] of list) if (st.safe(q)) return q; return -1; };
+    if (last >= 0) {
+      const L = T.S[last], list = [];
+      for (let m = 0; m < 26; m++) {
+        const q = T.n26[last * 26 + m]; if (q < 0 || !ok(q)) continue;
+        const s = T.S[q], dx = s.x - L.x, dy = s.y - L.y, dz = s.z - L.z, dl = hyp3(dx, dy, dz);
+        const front = s.nx * v[0] + s.ny * v[1] + s.nz * v[2];
+        let sc = -Math.abs(dy) * 2.2 + front * 0.35 - (T.layer[q] - T.layer[last]) * 3;
+        if (prevDir) sc += ((dx * prevDir[0] + dy * prevDir[1] + dz * prevDir[2]) / dl) * 1.4;
+        list.push([q, sc]);
+      }
+      const q = first(list); if (q >= 0) return q;
+    }
+    // a new row: the top of the outermost layer, on the side facing you, close to where this colour was last pulled (one
+    // piece is finished before the yarn moves elsewhere)
+    let minL = 99; const list = [], H = near >= 0 ? T.S[near] : null;
+    for (let q = 0; q < T.N; q++) if (ok(q) && T.layer[q] < minL) minL = T.layer[q];
+    for (let q = 0; q < T.N; q++) {
+      if (!ok(q) || T.layer[q] > minL + 1) continue;
+      const s = T.S[q], front = s.nx * v[0] + s.ny * v[1] + s.nz * v[2];
+      let sc = s.y * 3 + front * 1.2 - (T.layer[q] - minL) * 8;
+      if (H) sc -= hyp3(s.x - H.x, s.y - H.y, s.z - H.z) * 0.12;
+      list.push([q, sc]);
+    }
+    const q = first(list); if (q >= 0) return q;
+    for (let q = 0; q < T.N; q++) if (ok(q)) return q; // nothing can go without leaving a piece: take any (the very end)
+    return -1;
+  }
+
+  // ---- one level, played: taps at set times (the story), then the rest by itself (the fast finish)
+  const DIRV = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // right, down, left, up on the lot (row 0 is next to the slots)
+  const RATE = 24, SLIDE = 10, FLY = 0.42, POP = 0.5, FREE_SLOTS = 3;
+  // the cells a spool lies on (its head first) and the cells it slides over on its way out
+  function spoolCells(s) { const [dx, dy] = DIRV[s.d], out = []; for (let i = 0; i < s.L; i++) out.push([s.x - dx * i, s.y - dy * i]); return out; }
+  function exitPath(s, cols, rows) { const [dx, dy] = DIRV[s.d], out = []; let x = s.x + dx, y = s.y + dy; while (x >= 0 && y >= 0 && x < cols && y < rows) { out.push([x, y]); x += dx; y += dy; } return out; }
+  // how much yarn each spool takes: its share of its colour, by length (a long spool holds 1.5 times a short one)
+  function capacities(T, spools) {
+    const caps = spools.map(() => 0);
+    for (const c of COLS) {
+      const ids = spools.map((s, i) => [s, i]).filter(([s]) => s.c === c); if (!ids.length) continue;
+      const total = T.count[c] || 0, w = ids.reduce((a, [s]) => a + (s.L === 3 ? 1.5 : 1), 0);
+      let given = 0; ids.forEach(([s, i], k) => { caps[i] = k === ids.length - 1 ? total - given : Math.round(total * (s.L === 3 ? 1.5 : 1) / w); given += caps[i]; });
+    }
+    return caps;
+  }
+  // LV: { spools: [{c, L, x, y, d, key?, lock?}], taps: [[spool, time]], cols, rows, autoFrom }. Without x/y/d (lot=false)
+  // the lot is left out (any spool can go), which is how the plan for the lot maker is found.
+  function play(T, LV, lot = true) { const g = playSteps(T, LV, lot); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
+  // the same, a second of the story at a time (the page plays it in small slices, so scrolling never waits for it)
+  function* playSteps(T, LV, lot = true) {
+    const sp = LV.spools, caps = capacities(T, sp), st = makeState(T), N = T.N;
+    const rem = new Float32Array(N).fill(Infinity), by = new Int16Array(N).fill(-1);
+    const S = sp.map((s, i) => ({ i, cap: caps[i], tTap: Infinity, tLand: Infinity, tFull: Infinity, tGone: Infinity, tFree: Infinity, slot: -1, times: [], picks: [], wait: [], last: -1, dir: null, budget: 0, waiting: false }));
+    const slots = new Array(FREE_SLOTS).fill(-1), onLot = new Set(sp.map((s, i) => i)), taps = new Map(LV.taps.map(([i, t]) => [i, t]));
+    const occ = (x, y) => { for (const i of onLot) for (const [a, b] of spoolCells(sp[i])) if (a === x && b === y) return i; return -1; };
+    const canGo = (i) => !lot || ((sp[i].lock === undefined || !onLot.has(sp.findIndex((s) => s.key === sp[i].lock))) && exitPath(sp[i], LV.cols, LV.rows).every(([x, y]) => occ(x, y) < 0));
+    const plan = [], dt = 1 / 120, lastOf = new Int32Array(COLS.length).fill(-1); let t = 0, left = N, lastTap = -1, errors = [];
+    function tap(i) {
+      const k = slots.indexOf(-1); if (k < 0) return false;
+      const s = S[i], dist = lot ? exitPath(sp[i], LV.cols, LV.rows).length + 1 : 2;
+      s.tTap = t; s.slot = k; slots[k] = i; onLot.delete(i); s.tLand = t + dist / SLIDE + FLY; plan.push(i); lastTap = t; return true;
+    }
+    let guard = 0;
+    while (left > 0 && guard++ < 120 * 400) {
+      if (guard % 60 === 0) yield t;
+      // the story's taps, then the fast finish: the next spool goes as soon as a slot is free
+      for (const [i, at] of taps) if (onLot.has(i) && t >= at) {
+        if (!canGo(i)) { if (t - at > 0.01) continue; errors.push(`spool ${i} blocked at ${at}`); continue; }
+        if (tap(i)) { taps.delete(i); if (t - at > 0.02) errors.push(`spool ${i} waited for a slot until ${t.toFixed(2)}`); }
+      }
+      if (t >= LV.autoFrom && t - lastTap > 0.16 && slots.includes(-1)) {
+        let pick = -1;
+        {
+          // a spool that can slide out, of a colour with free yarn that nobody in the slots is after (a spool whose colour
+          // is all covered would only sit and wait); the colour with the most left when nothing else can go
+          let bs = -1e9; const idle = slots.every((j) => j < 0);
+          for (const i of onLot) {
+            if (taps.has(i) || (lot && !canGo(i))) continue;
+            const c = COLS.indexOf(sp[i].c), busy = slots.some((j) => j >= 0 && sp[j].c === sp[i].c);
+            let free = 0, rest = 0, lay = 0; for (let q = 0; q < N; q++) if (st.solid[q] && T.col[q] === c) { rest++; lay += T.layer[q]; if (!st.covered(q)) free++; }
+            const enough = free >= Math.min(S[i].cap, 24) || free >= rest;
+            const sc = enough && !busy ? 1000 + Math.min(free, S[i].cap) - (lay / Math.max(1, rest)) * 60 + sp[i].L : idle ? rest : -1e9;
+            if (sc > bs) { bs = sc; pick = i; }
+          }
+          if (bs < -1e8) pick = -1;
+        }
+        if (pick >= 0 && (!lot || canGo(pick))) tap(pick);
+      }
+      // pulling: per colour, the spool that landed first pulls, the others of its colour wait their turn
+      const active = new Set();
+      for (const c of new Set(slots.filter((j) => j >= 0).map((j) => sp[j].c))) {
+        const mine = slots.filter((j) => j >= 0 && sp[j].c === c && S[j].tLand <= t && S[j].times.length < S[j].cap).sort((a, b) => S[a].tLand - S[b].tLand);
+        if (mine.length) active.add(mine[0]);
+      }
+      for (const j of slots) {
+        if (j < 0) continue; const s = S[j];
+        if (!active.has(j)) { s.budget = 0; continue; }
+        s.budget += RATE * dt;
+        while (s.budget >= 1 && s.times.length < s.cap) {
+          const ci = COLS.indexOf(sp[j].c), q = pickNext(T, st, ci, s.last, s.dir, t, s.last >= 0 ? s.last : lastOf[ci]);
+          if (q < 0) { if (!s.waiting) s.wait.push([t, Infinity]); s.waiting = true; s.budget = 0; break; }
+          if (s.waiting) { s.wait[s.wait.length - 1][1] = t; s.waiting = false; }
+          if (s.last >= 0) { const a = T.S[s.last], b = T.S[q], l = hyp3(b.x - a.x, b.y - a.y, b.z - a.z) || 1; s.dir = l < 1.8 ? [(b.x - a.x) / l, (b.y - a.y) / l, (b.z - a.z) / l] : null; }
+          st.take(q); rem[q] = t; by[q] = j; s.times.push(t); s.picks.push(q); s.last = q; s.budget -= 1; left--; lastOf[ci] = q;
+        }
+        if (s.times.length >= s.cap && s.tFull === Infinity) { s.tFull = t; s.tGone = t + POP; s.tFree = t + 0.18; }
+      }
+      for (let k = 0; k < slots.length; k++) if (slots[k] >= 0 && S[slots[k]].tFree <= t) slots[k] = -1;
+      t += dt;
+    }
+    if (left > 0) errors.push(`${left} stitches left at ${t.toFixed(1)}`);
+    const tEnd = Math.max(...S.map((s) => (s.tGone === Infinity ? 0 : s.tGone)));
+    return { rem, by, S, plan, tEnd, errors, caps };
+  }
+
+  // ---- the level the page plays: the duck, sixteen spools on a 9 x 5 lot, the story's taps (every one a legal move)
+  const LEVEL = {
+    toy: 'duck', scale: 0.82, cols: 9, rows: 5, number: 12,
+    spools: [{ c: 'blue', L: 2, x: 7, y: 1, d: 3 }, { c: 'white', L: 2, x: 6, y: 2, d: 0 }, { c: 'pink', L: 3, x: 1, y: 1, d: 3 }, { c: 'yellow', L: 3, x: 0, y: 0, d: 2 }, { c: 'orange', L: 2, x: 0, y: 1, d: 3 }, { c: 'teal', L: 2, x: 2, y: 3, d: 3 }, { c: 'yellow', L: 3, x: 2, y: 1, d: 2 }, { c: 'pink', L: 3, x: 4, y: 2, d: 3, mystery: true }, { c: 'yellow', L: 3, x: 4, y: 0, d: 2, key: 'gold' }, { c: 'black', L: 2, x: 2, y: 2, d: 2 }, { c: 'yellow', L: 2, x: 3, y: 3, d: 3 }, { c: 'pink', L: 3, x: 6, y: 3, d: 2 }, { c: 'yellow', L: 2, x: 5, y: 3, d: 3, mystery: true }, { c: 'yellow', L: 2, x: 0, y: 3, d: 3, lock: 'gold' }, { c: 'teal', L: 2, x: 8, y: 1, d: 1 }, { c: 'purple', L: 3, x: 6, y: 4, d: 2 }],
+    // the story's taps (spool, story second); after that the rest go by themselves
+    taps: [[0, 0.5], [1, 2.41], [3, 5.6], [2, 6.6], [4, 9.8], [9, 12.71], [6, 14.01], [5, 15.21], [8, 22.42]],
+    autoFrom: 26,
+  };
+  const SHOW = ['duck', 'mushroom', 'apple', 'rocket', 'mug'];
+
+  // ---- WebGL
+  const cv = document.getElementById('scene'), uic = document.getElementById('ui'), ux = uic.getContext('2d');
+  const RM = matchMedia('(prefers-reduced-motion: reduce)'), DARK = matchMedia('(prefers-color-scheme: dark)');
+  const darkMode = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : DARK.matches; };
+  const CLEAR = /[?&]clear\b/.test(location.search); // for pictures of the toys: no background
+  let gl = null;
+  try { gl = cv.getContext('webgl2', { antialias: true, alpha: CLEAR, premultipliedAlpha: true, depth: true, stencil: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
+  if (!gl) { document.documentElement.classList.add('still'); return; }
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = (t) => t * t * (3 - 2 * t);
+  const back = (t) => { t = clamp(t, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+  const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const lin = (c) => Math.pow(c / 255, 2.2);
+
+  const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n';
+  const LIGHT = `
+    const vec3 L1 = normalize(vec3(-0.42, 0.78, 0.52)), L2 = normalize(vec3(0.82, 0.12, 0.55));
+    // soft wool light: the light wraps round the fibres, a faint satin sheen, no white rim
+    vec3 lit(vec3 base, vec3 n, float ao, float sheen) {
+      float d1 = max(0.0, (dot(n, L1) + 0.42) / 1.42), d2 = max(0.0, (dot(n, L2) + 0.3) / 1.3);
+      vec3 amb = mix(vec3(0.34, 0.29, 0.25), vec3(0.55, 0.55, 0.6), n.y * 0.5 + 0.5);
+      vec3 c = base * (d1 * vec3(1.04, 0.99, 0.93) * mix(0.5, 1.0, ao) + d2 * vec3(0.22, 0.24, 0.28) + amb * 0.66 * ao);
+      vec3 h = normalize(L1 + vec3(0.0, 0.0, 1.0));
+      return c + vec3(1.0, 0.95, 0.88) * pow(max(0.0, dot(n, h)), 18.0) * sheen;
+    }
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    vec3 srgb(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)); }`;
+  function program(vs, fs) {
+    const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, HEAD + src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src); return s; };
+    const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, 'aPos'); gl.bindAttribLocation(p, 1, 'aNor'); gl.bindAttribLocation(p, 2, 'aUv'); gl.bindAttribLocation(p, 3, 'aInst');
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }
+    return { p, u };
+  }
+
+  // the backdrop: the game's oat knit, with golden rays turning behind the toy
+  const P_BG = program(`
+    out vec2 vP;
+    void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vP = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`, `
+    in vec2 vP; out vec4 o;
+    uniform vec2 uRes; uniform float uDpr, uTime, uRays, uDark; uniform vec3 uToy;
+    float leg(vec2 f, float s) { vec2 q = f - vec2(0.205 * s, 0.03); float a = -0.46 * s; q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q; return length(q / vec2(0.165, 0.43)); }
+    void main() {
+      vec2 px = gl_FragCoord.xy / uDpr;
+      vec2 c = vec2(px.x / 21.0, px.y / 23.0), f = fract(c) - 0.5;
+      float d = min(leg(f, -1.0), leg(f, 1.0));
+      float bump = 1.0 - clamp(d, 0.0, 1.0);
+      float k = 0.955 + 0.06 * sqrt(bump) - 0.05 * smoothstep(0.82, 1.08, d) + 0.012 * (fract(sin(dot(floor(c), vec2(12.9, 78.2))) * 437.5) - 0.5);
+      vec3 top = mix(vec3(0.947, 0.898, 0.82), vec3(0.18, 0.14, 0.11), uDark), bot = mix(vec3(0.905, 0.85, 0.77), vec3(0.13, 0.1, 0.08), uDark);
+      vec3 col = mix(bot, top, clamp(vP.y * 1.1, 0.0, 1.0)) * k;
+      // rays from the toy, and a warm glow round it
+      vec2 dv = px - uToy.xy; float r = length(dv), R = uToy.z;
+      float ang = atan(dv.y, dv.x) + uTime * 0.12;
+      float ray = smoothstep(0.35, 0.62, 0.5 + 0.5 * cos(ang * 12.0));
+      float fall = smoothstep(R * 3.4, R * 0.55, r);
+      vec3 gold = mix(vec3(1.0, 0.93, 0.74), vec3(0.95, 0.72, 0.36), uDark);
+      col = mix(col, gold, ray * fall * uRays * mix(0.34, 0.2, uDark));
+      col += gold * exp(-r * r / (R * R * 2.2)) * mix(0.1, 0.07, uDark) * (0.4 + 0.6 * uRays);
+      vec2 vc = vP - 0.5; col *= 1.0 - dot(vc, vc) * 0.22;
+      o = vec4(col, 1.0);
+    }`);
+
+  // the stitches: one instanced V stitch (two plump twisted legs) per part of the toy
+  const P_ST = program(`
+    layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aInst;
+    uniform highp sampler2D uData; uniform mat4 uM, uVP; uniform mat3 uN; uniform float uSize;
+    out vec3 vN; out vec2 vUv; out vec3 vCol; out float vAo;
+    vec4 tx(int i) { return texelFetch(uData, ivec2(i & 1023, i >> 10), 0); }
+    void main() {
+      int i = int(aInst.x + 0.5) * 4;
+      vec4 t0 = tx(i), t1 = tx(i + 1), t2 = tx(i + 2), t3 = tx(i + 3);
+      vec3 N = t1.xyz, U = t2.xyz, R = normalize(cross(U, N));
+      float g = aInst.y, cov = aInst.z;
+      // a stitch that is pulled unravels where it is (it shrinks into the yarn, it never floats off the toy); a covered
+      // one sits a little lower and smaller, as in the game
+      float s = uSize * (1.0 - g * g) * (1.0 - 0.12 * cov) * (0.96 + 0.08 * t0.w);
+      float tw = (t0.w - 0.5) * 0.24 + g * 2.2;
+      vec3 Rr = R * cos(tw) + U * sin(tw), Ur = U * cos(tw) - R * sin(tw);
+      vec3 p = t0.xyz + N * (g * 0.15 - cov * 0.14) + (Rr * aPos.x + Ur * aPos.y + N * aPos.z) * s;
+      vN = normalize(uN * (Rr * aNor.x + Ur * aNor.y + N * aNor.z));
+      vUv = aUv; vCol = t3.rgb * (1.0 - 0.06 * cov); vAo = t1.w * aInst.w;
+      gl_Position = uVP * (uM * vec4(p, 1.0));
+    }`, `
+    in vec3 vN; in vec2 vUv; in vec3 vCol; in float vAo; out vec4 o;
+    uniform float uAlpha;
+    ${LIGHT}
+    void main() {
+      vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+      // two plies twisting along each leg, with a few loose fibres
+      float ph = vUv.x * 2.0 + vUv.y * 2.4;
+      float ply = smoothstep(0.02, 0.5, 1.0 - abs(fract(ph) - 0.5) * 2.0);
+      float fib = hash(floor(vec2(ph * 9.0, vUv.y * 22.0)));
+      vec3 base = vCol * (0.74 + 0.26 * ply) * (0.95 + 0.08 * fib);
+      vec3 c = lit(base, n, vAo, 0.035);
+      o = vec4(srgb(c) * uAlpha, uAlpha);
+    }`);
+
+  // under the stitches: the fabric's own shadowy depth (a dark patch of the stitch's colour), so the gaps between
+  // stitches look like knitting and never show through the toy
+  const P_BK = program(`
+    layout(location=0) in vec3 aPos; layout(location=3) in vec4 aInst;
+    uniform highp sampler2D uData; uniform mat4 uM, uVP; uniform mat3 uN;
+    out vec3 vN; out vec3 vCol;
+    vec4 tx(int i) { return texelFetch(uData, ivec2(i & 1023, i >> 10), 0); }
+    void main() {
+      int i = int(aInst.x + 0.5) * 4;
+      vec4 t0 = tx(i), t1 = tx(i + 1), t2 = tx(i + 2), t3 = tx(i + 3);
+      vec3 N = t1.xyz, U = t2.xyz, R = normalize(cross(U, N));
+      float k = (1.0 - aInst.y) * (aInst.y > 0.0 ? 0.0 : 1.0);
+      vec3 p = t0.xyz - N * 0.3 + (R * aPos.x + U * aPos.y) * 1.22 * k;
+      vN = normalize(uN * N); vCol = t3.rgb * 0.34 * t1.w;
+      gl_Position = uVP * (uM * vec4(p, 1.0));
+    }`, `
+    in vec3 vN; in vec3 vCol; out vec4 o;
+    uniform float uAlpha;
+    ${LIGHT}
+    void main() { vec3 n = normalize(vN); vec3 c = lit(vCol, n, 0.8, 0.0); o = vec4(srgb(c) * uAlpha, uAlpha); }`);
+
+  // everything else that is solid: the lot, the slots, the spools' cards and wool, the wells
+  const P_SO = program(`
+    layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec2 aUv;
+    uniform mat4 uM, uVP; uniform mat3 uN; uniform vec4 uP; uniform int uMode;
+    out vec3 vN; out vec2 vUv; out vec3 vL;
+    void main() {
+      vec3 p = aPos;
+      if (uMode == 2) p.yz = vec2(0.0, uP.y) + (p.yz - vec2(0.0, uP.y)) * uP.x; // the wool gets fuller as it fills
+      vN = normalize(uN * aNor); vUv = aUv; vL = p;
+      gl_Position = uVP * (uM * vec4(p, 1.0));
+    }`, `
+    in vec3 vN; in vec2 vUv; in vec3 vL; out vec4 o;
+    uniform vec3 uCol, uAxis; uniform vec4 uP; uniform int uMode; uniform float uAlpha;
+    ${LIGHT}
+    void main() {
+      vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+      vec3 base = uCol; float ao = 1.0, sheen = 0.04;
+      if (uMode == 0) {        // felt
+        base *= 0.96 + 0.06 * hash(floor(vUv * 90.0)) + 0.03 * hash(floor(vUv * 23.0));
+      } else if (uMode == 1) { // wood
+        float g = sin(vUv.y * 46.0 + sin(vUv.x * 6.0) * 2.0) * 0.5 + 0.5;
+        base *= 0.93 + 0.09 * g; sheen = 0.06;
+      } else if (uMode == 2) { // wool wound round the card: one rope per wrap, two plies twisting in each
+        float w = vUv.x / 0.118, f = fract(w);
+        n = normalize(n + uAxis * (f - 0.5) * 1.3);
+        float groove = smoothstep(0.0, 0.2, f) * smoothstep(1.0, 0.8, f);
+        float ply = smoothstep(0.05, 0.5, 1.0 - abs(fract(w * 1.0 + vUv.y * 5.0) - 0.5) * 2.0);
+        base *= (0.66 + 0.34 * groove) * (0.84 + 0.16 * ply) * (0.96 + 0.07 * hash(floor(vec2(w * 6.0, vUv.y * 60.0))));
+        sheen = 0.07;
+      } else if (uMode == 3) { // a well in the slot bar
+        float r = length(vUv - 0.5) * 2.0;
+        base *= mix(0.55, 1.0, smoothstep(0.55, 1.0, r)); ao = 0.8;
+        float lip = smoothstep(0.84, 0.97, r) * smoothstep(0.0, -0.5, vUv.y - 0.5);
+        base = mix(base, uCol * 2.0, lip * 0.35);
+      }
+      vec3 c = lit(base, n, ao, sheen);
+      if (uMode == 2 && uP.z > 0.0) c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * 1.05, uP.z); // a mystery spool is grey
+      o = vec4(srgb(c) * uAlpha, uAlpha);
+    }`);
+
+  // yarn: a strand from the toy to its spool, drawn as a round, twisted thread
+  const P_YA = program(`
+    layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec2 aUv;
+    uniform mat4 uVP; out vec3 vS; out vec2 vUv;
+    void main() { vS = aNor; vUv = aUv; gl_Position = uVP * vec4(aPos, 1.0); }`, `
+    in vec3 vS; in vec2 vUv; out vec4 o;
+    uniform vec3 uCol;
+    ${LIGHT}
+    void main() {
+      float a = vUv.y; vec3 n = normalize(vS * a + vec3(0.0, 0.0, 1.0) * sqrt(max(0.0, 1.0 - a * a)));
+      float ply = smoothstep(0.05, 0.5, 1.0 - abs(fract(vUv.x * 0.35 + a * 0.5) - 0.5) * 2.0);
+      vec3 c = lit(uCol * (0.78 + 0.22 * ply), n, 1.0, 0.05);
+      o = vec4(srgb(c), 1.0);
+    }`);
+
+  // ---- meshes
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  function Geo() { return { pos: [], nor: [], uv: [], idx: [] }; }
+  // a surface over (u around, v along); normals from the neighbours, or from fall(u, v) where it pinches to a point
+  function surf(G, nu, nv, f, uvf, closedU, fall) {
+    const base = G.pos.length / 3, P = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(f(i / nu, j / nv));
+    const at = (i, j) => P[clamp(j, 0, nv) * (nu + 1) + (closedU ? ((i % nu) + nu) % nu : clamp(i, 0, nu))];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const p = at(i, j), du = sub(at(i + 1, j), at(i - 1, j)), dv = sub(at(i, j + 1), at(i, j - 1));
+      let n = cross(du, dv); const l = Math.hypot(n[0], n[1], n[2]);
+      n = l < 1e-7 && fall ? fall(i / nu, j / nv) : norm(n);
+      G.pos.push(...p); G.nor.push(...n); G.uv.push(...uvf(i / nu, j / nv));
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; G.idx.push(a, b, d, a, d, c); }
+  }
+  function flat(G, pts, z, nz, uvs) { // a convex polygon facing up or down
+    const base = G.pos.length / 3;
+    pts.forEach(([x, y]) => { G.pos.push(x, y, z); G.nor.push(0, 0, nz); G.uv.push(...(uvs ? uvs(x, y) : [x, y])); });
+    for (let i = 1; i < pts.length - 1; i++) nz > 0 ? G.idx.push(base, base + i, base + i + 1) : G.idx.push(base, base + i + 1, base + i);
+  }
+  function walls(G, pts, z0, z1) { // the sides of a polygon, from z0 up to z1
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], n = norm([b[1] - a[1], a[0] - b[0], 0]), base = G.pos.length / 3;
+      G.pos.push(a[0], a[1], z0, b[0], b[1], z0, b[0], b[1], z1, a[0], a[1], z1); for (let k = 0; k < 4; k++) G.nor.push(...n);
+      G.uv.push(a[0], z0, b[0], z0, b[0], z1, a[0], z1); G.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  function upload(G, instances) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const buf = (data, loc, size) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
+    buf(G.pos, 0, 3); buf(G.nor, 1, 3); buf(G.uv, 2, 2);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(G.idx), gl.STATIC_DRAW);
+    let inst = null;
+    if (instances) { inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, instances * 16, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(3, 1); }
+    gl.bindVertexArray(null);
+    return { vao, n: G.idx.length, inst };
+  }
+  // one V stitch: two legs, each a plump tube leaning out from the bottom of the V and swelling out of the fabric
+  function stitchGeo(nu, nv) {
+    const G = Geo();
+    for (const side of [-1, 1]) {
+      const C = (v) => [side * (0.035 + 0.33 * v + 0.045 * Math.sin(Math.PI * v)), -0.47 + 0.9 * v, 0.05 + 0.13 * Math.sin(Math.PI * v)];
+      const T = (v) => norm(sub(C(Math.min(1, v + 0.01)), C(Math.max(0, v - 0.01))));
+      const f = (u, v) => {
+        const c = C(v), t = T(v), s = norm([-t[1], t[0], 0]), up = norm(cross(t, s)), vv = Math.pow(v, 0.85), r = Math.sqrt(Math.max(0, 1 - (2 * vv - 1) ** 2));
+        const w = 0.205 * r + 0.004, h = 0.155 * r + 0.004, a = u * Math.PI * 2;
+        return [c[0] + s[0] * Math.cos(a) * w + up[0] * Math.sin(a) * h, c[1] + s[1] * Math.cos(a) * w + up[1] * Math.sin(a) * h, c[2] + s[2] * Math.cos(a) * w + up[2] * Math.sin(a) * h];
+      };
+      const fall = (u, v) => { const t = T(v); return v < 0.5 ? [-t[0], -t[1], -t[2]] : t; };
+      surf(G, nu, nv, f, (u, v) => [u, v], true, fall);
+    }
+    return G;
+  }
+  // a yarn-tile spool lying along +x, length L cells, on the board (z up): the wooden arrow card and the wool coil
+  const COIL_Z = 0.21;
+  function cardGeo(L) {
+    const G = Geo(), h = L / 2, zt = COIL_Z + 0.032, zb = COIL_Z - 0.032;
+    const parts = [
+      [[-h + 0.03, -0.37], [-h + 0.2, -0.37], [-h + 0.2, 0.37], [-h + 0.03, 0.37]],
+      [[-h + 0.2, -0.26], [h - 0.43, -0.26], [h - 0.43, 0.26], [-h + 0.2, 0.26]],
+      [[h - 0.43, -0.39], [h - 0.03, 0], [h - 0.43, 0.39]],
+    ];
+    for (const p of parts) { flat(G, p, zt, 1, (x, y) => [x, y]); flat(G, p, zb, -1, (x, y) => [x, y]); walls(G, p, zb, zt); }
+    return G;
+  }
+  function coilGeo(L) {
+    const G = Geo(), x0 = -L / 2 + 0.22, x1 = L / 2 - 0.45, a = 0.34, b = 0.2, ex = 3;
+    const sp = (t) => Math.sign(t) * Math.pow(Math.abs(t), 2 / ex);
+    const f = (u, v) => { const th = u * Math.PI * 2, e = 1 - 0.1 * Math.pow(Math.abs(2 * v - 1), 8); return [lerp(x0, x1, v), sp(Math.cos(th)) * a * e, COIL_Z + sp(Math.sin(th)) * b * e]; };
+    surf(G, 28, Math.max(6, Math.round((x1 - x0) * 10)), f, (u, v) => [lerp(0, x1 - x0, v), u], true);
+    // the two ends of the coil
+    for (const [x, s] of [[x0, -1], [x1, 1]]) {
+      const pts = []; for (let k = 0; k < 28; k++) { const th = (k / 28) * Math.PI * 2 * -s; pts.push([sp(Math.cos(th)) * a * 0.9, COIL_Z + sp(Math.sin(th)) * b * 0.9]); }
+      const base = G.pos.length / 3; pts.forEach(([y, z]) => { G.pos.push(x, y, z); G.nor.push(s, 0, 0); G.uv.push(0.06, 0.5); });
+      for (let i = 1; i < pts.length - 1; i++) G.idx.push(base, base + i, base + i + 1);
+    }
+    return G;
+  }
+  // a rounded slab (the lot and the slot bar): flat top, a soft bevel, straight sides
+  function slabGeo(w, h, r, depth, bev) {
+    const G = Geo(), ring = (rw, rh, rr) => { const pts = []; const C = [[rw - rr, rh - rr, 0], [-(rw - rr), rh - rr, 1], [-(rw - rr), -(rh - rr), 2], [rw - rr, -(rh - rr), 3]]; for (const [cx, cy, q] of C) for (let k = 0; k <= 6; k++) { const a = (q + k / 6) * Math.PI / 2; pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); } return pts; };
+    const inner = ring(w - bev, h - bev, Math.max(0.01, r - bev)), outer = ring(w, h, r);
+    flat(G, inner, 0, 1, (x, y) => [x / 8 + 0.5, y / 8 + 0.5]);
+    for (let i = 0; i < inner.length; i++) {
+      const a = inner[i], b = inner[(i + 1) % inner.length], A = outer[i], B = outer[(i + 1) % outer.length], base = G.pos.length / 3;
+      const n = norm([...norm([B[1] - A[1], A[0] - B[0]]).map((v) => v * 0.9), 0.75]);
+      G.pos.push(a[0], a[1], 0, b[0], b[1], 0, B[0], B[1], -bev, A[0], A[1], -bev); for (let k = 0; k < 4; k++) G.nor.push(...n);
+      G.uv.push(0, 0, 0, 0, 0, 0, 0, 0); G.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    walls(G, outer, -depth, -bev);
+    return G;
+  }
+  function discGeo() { const G = Geo(), pts = []; for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; pts.push([Math.cos(a) * 0.5, Math.sin(a) * 0.5]); } flat(G, pts, 0, 1, (x, y) => [x + 0.5, y + 0.5]); return G; }
+
+  const SMALL = Math.min(innerWidth, innerHeight) < 620;
+  const M_STITCH = upload(stitchGeo(SMALL ? 8 : 10, SMALL ? 7 : 9), 6000);
+  const M_CARD = { 2: upload(cardGeo(2)), 3: upload(cardGeo(3)) }, M_COIL = { 2: upload(coilGeo(2)), 3: upload(coilGeo(3)) };
+  const M_DISC = upload(discGeo());
+  const M_BACK = (() => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const v = []; for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; v.push(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0); }
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, M_STITCH.inst); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(3, 1); gl.bindVertexArray(null); return vao; })();
+  let M_LOT = null, M_BAR = null;
+
+  // ---- matrices (column-major), quaternions
+  const m4 = {
+    mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
+    trs(t, q, s) {
+      const [x, y, z, w] = q, sx = Array.isArray(s) ? s[0] : s, sy = Array.isArray(s) ? s[1] : s, sz = Array.isArray(s) ? s[2] : s;
+      return new Float32Array([(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0, 2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0, 2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, t[0], t[1], t[2], 1]);
+    },
+    nrm(q) { const [x, y, z, w] = q; return new Float32Array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)]); },
+    pt(m, p) { return [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]]; },
+  };
+  const q4 = {
+    ax(x, y, z, a) { const s = Math.sin(a / 2); return [x * s, y * s, z * s, Math.cos(a / 2)]; },
+    mul(a, b) { return [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]]; },
+    slerp(a, b, t) {
+      let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], bb = b; if (d < 0) { d = -d; bb = b.map((v) => -v); }
+      if (d > 0.9995) { const r = a.map((v, i) => v + (bb[i] - v) * t), l = Math.hypot(...r); return r.map((v) => v / l); }
+      const th = Math.acos(d), s = Math.sin(th), wa = Math.sin((1 - t) * th) / s, wb = Math.sin(t * th) / s; return a.map((v, i) => v * wa + bb[i] * wb);
+    },
+    rot(q, v) { const m = m4.nrm(q); return [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]]; },
+  };
+  const ID = [0, 0, 0, 1];
+
+  // ---- toys on the GPU: a texture of stitches (place, facing, column, colour), drawn as instances
+  const COLLIN = COLS.map((c) => PAL[c].map(lin));
+  function gpuToy(T) {
+    const N = T.N, rows = Math.ceil((N * 4) / 1024), data = new Float32Array(1024 * rows * 4);
+    let cx = 0, cy = 0, cz = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+    T.S.forEach((s) => { x0 = Math.min(x0, s.px); x1 = Math.max(x1, s.px); y0 = Math.min(y0, s.py); y1 = Math.max(y1, s.py); z0 = Math.min(z0, s.pz); z1 = Math.max(z1, s.pz); });
+    cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; cz = (z0 + z1) / 2;
+    T.S.forEach((s, q) => {
+      const o = q * 16, c = COLLIN[T.col[q]];
+      data.set([s.px, s.py, s.pz, rnd(q * 3.1), s.nx, s.ny, s.nz, T.aoS[q], s.ux, s.uy, s.uz, T.layer[q], c[0], c[1], c[2], T.col[q]], o);
+    });
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1024, rows, 0, gl.RGBA, gl.FLOAT, data);
+    // which neighbours lie outward from each stitch (for the shade a hole casts on what is left in it)
+    const outN = T.S.map((s, q) => { const l = []; for (let m = 0; m < 26; m++) { const [a, b, c, w] = T.N26[m], d = (a * s.nx + b * s.ny + c * s.nz) / Math.hypot(a, b, c); if (d > 0.3) l.push(m, d * (w === 3 ? 1 : w === 4 ? 0.7 : 0.5)); } return l; });
+    const radius = Math.max(...T.S.map((s) => Math.hypot(s.px - cx, s.py - cy, s.pz - cz))) + 0.7;
+    return { T, tex, center: [cx, cy, cz], radius, outN, inst: new Float32Array(N * 4), count: 0, last: NaN };
+  }
+  // ---- the level: knit the duck, then play it once in small slices after the page shows (each stitch gets the second
+  // it leaves and the spool it goes to); until then everything waits at its start
+  const LVT = knit(TOYS[LEVEL.toy], LEVEL.scale);
+  const SP = LEVEL.spools, NS = SP.length;
+  let RUN = { rem: new Float32Array(LVT.N).fill(Infinity), S: SP.map(() => ({ tTap: Infinity, tLand: Infinity, tFull: Infinity, tGone: Infinity, slot: -1, times: [], picks: [], wait: [], cap: 1 })), errors: [] };
+  let TEND = Infinity, OPEN = SP.map(() => Infinity), KEYAT = {};
+  const GLV = gpuToy(LVT);
+  const SHOWN = { duck: GLV };
+  const SLIDE_T = SP.map((s) => (exitPath(s, LEVEL.cols, LEVEL.rows).length + 1) / SLIDE);
+  const steps = playSteps(LVT, LEVEL, true);
+  function playSome(ms) {
+    const t0 = performance.now(); let r;
+    do { r = steps.next(); } while (!r.done && performance.now() - t0 < ms);
+    if (!r.done) return false;
+    RUN = r.value; TEND = RUN.tEnd; ACT[ACT.length - 1][2] = TEND + 0.4; GLV.last = NaN;
+    // when each spool's way out opens (a mystery spool shows its colour then), and when the key leaves (its lock opens)
+    OPEN = SP.map((s, i) => { let t = 0; const path = exitPath(s, LEVEL.cols, LEVEL.rows); SP.forEach((o, j) => { if (j !== i && spoolCells(o).some(([a, b]) => path.some(([x, y]) => x === a && y === b))) t = Math.max(t, RUN.S[j].tTap); }); return t; });
+    SP.forEach((s, i) => { if (s.key) KEYAT[s.key] = RUN.S[i].tTap; });
+    return true;
+  }
+
+  // ---- layout: the toy on top, the slot bar, the lot of spools (9 x 5) under it
+  const LOT_TILT = 0.6, BAR_TILT = 1.02, PITCH_V = PITCH;
+  const qLot = q4.ax(1, 0, 0, -LOT_TILT), qBar = q4.ax(1, 0, 0, -BAR_TILT);
+  const qStand = q4.mul(q4.ax(0, 0, 1, Math.PI / 2), q4.ax(0, 1, 0, -Math.PI / 2));
+  const DIRA = [0, -Math.PI / 2, Math.PI, Math.PI / 2], DIRB = [[1, 0], [0, -1], [-1, 0], [0, 1]];
+  let W = 0, H = 0, DPR = 1, wide = false, VP = null;
+  const Lo = { toy: [0, 0], tk: 1, lot: [0, 0, 0], cs: 30, bar: [0, 0, 0], sw: 40, area: null };
+  const world = (x, y, z = 0) => [x, H - y, z];
+  function size() {
+    W = innerWidth; H = innerHeight; DPR = Math.min(dprCap, devicePixelRatio || 1);
+    for (const c of [cv, uic]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+    wide = W >= 960 || (W >= 640 && W / H >= 1.3);
+    let ax, ay, aw, ah;
+    if (wide) { ax = W * 0.455; aw = W * 0.53; ay = 84; ah = H - 84 - 10; }
+    else { ax = 8; aw = W - 16; ay = 70; ah = Math.max(240, H * (H < 760 ? 0.62 : 0.635) - 70); }
+    const cols = LEVEL.cols, rows = LEVEL.rows;
+    // the lot's size on screen, tilted back
+    const lw = cols + 0.62, lh = rows + 0.62, lhs = lh * Math.cos(LOT_TILT) + 0.42 * Math.sin(LOT_TILT);
+    const cs = Math.min((aw * 0.8) / lw, (ah * (wide ? 0.25 : 0.27)) / lhs, wide ? 50 : 40);
+    const cx = ax + aw / 2;
+    const lotBottom = ay + ah - cs * 0.25, lotCy = lotBottom - (lhs * cs) / 2;
+    const sw = Math.min(cs * 1.22, (lw * cs * 0.92) / 7.4);
+    const barH = sw * (1.0 * Math.cos(BAR_TILT) + 0.5 * Math.sin(BAR_TILT));
+    const barCy = lotCy - (lhs * cs) / 2 - cs * 0.42 - barH / 2 - sw * 0.38;
+    const chip = Math.round(34 * clamp(Math.min(W, H) / 640, 0.75, 1.15)) + 22;
+    const toyTop = ay + chip, toyBottom = barCy - sw * 0.95;
+    const toyH = Math.max(60, toyBottom - toyTop), tk = Math.min(toyH * 0.56, aw * 0.5) / GLV.radius;
+    Lo.area = [ax, ay, aw, ah]; Lo.cs = cs; Lo.sw = sw; Lo.tk = tk;
+    // once the level is won the toy shows off on its own, bigger, in the middle (the lot and slots step away)
+    Lo.show = [cx, ay + ah * (wide ? 0.47 : 0.5)]; Lo.stk = Math.min(ah * (wide ? 0.4 : 0.36), aw * 0.44) / GLV.radius;
+    Lo.toy = [cx, toyTop + toyH * 0.52]; Lo.lot = world(cx, lotCy, -60); Lo.bar = world(cx, barCy, -40);
+    VP = new Float32Array([2 / W, 0, 0, 0, 0, 2 / H, 0, 0, 0, 0, -1 / 4000, 0, -1, -1, 0, 1]);
+    M_LOT = M_LOT || upload(slabGeo((cols + 0.62) / 2, (rows + 0.62) / 2, 0.42, 0.55, 0.13));
+    M_BAR = M_BAR || upload(slabGeo(3.72, 0.62, 0.5, 0.42, 0.11));
+    measure();
+  }
+  const project = (p) => [p[0], H - p[1]];
+
+  // ---- where the reader is: s = 0 on the opening, 1 on "Tap a spool", ... 8 on the last card. The toys card stays
+  // pinned while s goes 6.8 → 7.2, and the toys change with it.
+  const cards = [...document.querySelectorAll('[data-stage]')];
+  let marks = [[0, 0]];
+  function measure() {
+    const ref = H * (wide ? 0.5 : 0.8), out = [];
+    for (const el of cards) {
+      const i = +el.dataset.stage;
+      if (el.classList.contains('pin')) {
+        const sec = el.parentElement, sr = sec.getBoundingClientRect(), top = sr.top + scrollY, cs = getComputedStyle(sec);
+        const st = parseFloat(getComputedStyle(el).top) || 0, h = el.offsetHeight;
+        const a = top + parseFloat(cs.paddingTop) - st, b = top + sr.height - parseFloat(cs.paddingBottom) - h - st;
+        out.push([a, i - 0.2], [Math.max(a + 1, b), i + 0.2]);
+      } else { const r = el.getBoundingClientRect(); out.push([r.top + scrollY + r.height / 2 - ref, i]); }
+    }
+    out.sort((p, q) => p[0] - q[0]); if (out.length) marks = out;
+  }
+  function storyAt(y) {
+    if (y <= marks[0][0]) return marks[0][1];
+    for (let k = 1; k < marks.length; k++) if (y <= marks[k][0]) { const [y0, s0] = marks[k - 1], [y1, s1] = marks[k]; return s0 + (s1 - s0) * (y - y0) / Math.max(1, y1 - y0); }
+    return marks[marks.length - 1][1];
+  }
+  // the level's story seconds: each chapter's part plays while its card comes in, and is done when the card is in place
+  const ACT = [[1, 0, 1.45], [2, 1.45, 6.4], [3, 6.4, 13.9], [4, 13.9, 20], [5, 20, 31], [6, 31, 64.5]];
+  function tauAt(s) { let t = 0; for (const [i, a, b] of ACT) { const k = clamp((s - (i - 0.62)) / 0.6, 0, 1); if (k > 0) t = lerp(a, b, k); } return t; }
+  const toyAt = (s) => (s < 6.75 ? 0 : 1 + Math.floor(clamp((s - 6.8) / 0.4, 0, 0.9999) * SHOW.length));
+
+  // ---- which stitches are drawn: only those with an open side; a covered one sits lower; holes shade what is in them
+  function fillToy(G, t, whole) {
+    const T = G.T, N = T.N, I = G.inst, rem = RUN.rem; let n = 0;
+    const solid = whole ? () => true : (q) => t < rem[q];
+    for (let q = 0; q < N; q++) {
+      let g = 0;
+      if (!whole) { const r = rem[q]; if (t >= r + 0.16) continue; if (t >= r) g = (t - r) / 0.16; }
+      let open = g > 0;
+      if (!open) for (let m = 0; m < 26; m++) { const o = T.n26[q * 26 + m]; if (o < 0 || !solid(o)) { open = true; break; } }
+      if (!open) continue;
+      let cov = 0, ao = 1;
+      if (g === 0) {
+        const Lq = T.layer[q];
+        for (let m = 0; m < 26; m++) { if (T.N26[m][3] === 5) continue; const o = T.n26[q * 26 + m]; if (o >= 0 && T.layer[o] < Lq && solid(o)) { cov = 1; break; } }
+        const on = G.outN[q]; let occ = 0; for (let k = 0; k < on.length; k += 2) { const o = T.n26[q * 26 + on[k]]; if (o >= 0 && solid(o)) occ += on[k + 1]; }
+        ao = 1 - 0.55 * Math.min(1, occ / 2.6);
+      }
+      I[n * 4] = q; I[n * 4 + 1] = g; I[n * 4 + 2] = cov; I[n * 4 + 3] = ao; n++;
+    }
+    G.count = n;
+  }
+  function toyMatrix(G, center, k, q) { const c = q4.rot(q, G.center.map((v) => v * k)); return m4.trs([center[0] - c[0], center[1] - c[1], center[2] - c[2]], q, k); }
+  function drawToy(G, M, q, alpha = 1) {
+    if (!G.count) return;
+    gl.useProgram(P_ST.p); gl.bindVertexArray(M_STITCH.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, M_STITCH.inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, G.inst, 0, G.count * 4);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.tex); gl.uniform1i(P_ST.u.uData, 0);
+    gl.uniformMatrix4fv(P_ST.u.uM, false, M); gl.uniformMatrix4fv(P_ST.u.uVP, false, VP); gl.uniformMatrix3fv(P_ST.u.uN, false, m4.nrm(q));
+    gl.uniform1f(P_ST.u.uSize, 1.07); gl.uniform1f(P_ST.u.uAlpha, alpha);
+    gl.drawElementsInstanced(gl.TRIANGLES, M_STITCH.n, gl.UNSIGNED_INT, 0, G.count);
+    gl.useProgram(P_BK.p); gl.bindVertexArray(M_BACK); gl.uniform1i(P_BK.u.uData, 0);
+    gl.uniformMatrix4fv(P_BK.u.uM, false, M); gl.uniformMatrix4fv(P_BK.u.uVP, false, VP); gl.uniformMatrix3fv(P_BK.u.uN, false, m4.nrm(q)); gl.uniform1f(P_BK.u.uAlpha, alpha);
+    gl.drawArraysInstanced(gl.TRIANGLE_FAN, 0, 8, G.count);
+  }
+
+  // ---- spools: where each one is at story second t
+  const pulledBy = (i, t) => { const a = RUN.S[i].times; let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= t) lo = m + 1; else hi = m; } return lo; };
+  function lotPose(i, along = 0) {
+    const s = SP[i], [dx, dy] = DIRV[s.d], hx = s.x - (dx * (s.L - 1)) / 2, hy = s.y - (dy * (s.L - 1)) / 2;
+    const bx = hx - (LEVEL.cols - 1) / 2 + DIRB[s.d][0] * along, by = (LEVEL.rows - 1) / 2 - hy + DIRB[s.d][1] * along;
+    const o = q4.rot(qLot, [bx * Lo.cs, by * Lo.cs, 0]);
+    return { pos: [Lo.lot[0] + o[0], Lo.lot[1] + o[1], Lo.lot[2] + o[2]], q: q4.mul(qLot, q4.ax(0, 0, 1, DIRA[s.d])), s: [Lo.cs, Lo.cs, Lo.cs] };
+  }
+  function slotPose(k, L) {
+    const sx = Lo.sw * 0.5, o = q4.rot(qBar, [(k - 3) * Lo.sw, 0, (L / 2) * sx + Lo.sw * 0.02]);
+    return { pos: [Lo.bar[0] + o[0], Lo.bar[1] + o[1], Lo.bar[2] + o[2]], q: q4.mul(qBar, qStand), s: [sx, Lo.sw, Lo.sw] };
+  }
+  function spoolAt(i, t) {
+    const R = RUN.S[i], s = SP[i], out = { i, fill: 0, grey: 0, alpha: 1, layer: 'lot', wait: false, pull: false };
+    if (t < R.tTap) { Object.assign(out, lotPose(i)); out.fill = 0; }
+    else if (t < R.tTap + SLIDE_T[i]) { Object.assign(out, lotPose(i, (t - R.tTap) * SLIDE)); out.layer = 'fly'; }
+    else if (t < R.tLand) {
+      const a = lotPose(i, SLIDE_T[i] * SLIDE), b = slotPose(R.slot, s.L), k = ease((t - R.tTap - SLIDE_T[i]) / FLY);
+      const arc = Math.sin(k * Math.PI) * Lo.sw * 1.1;
+      out.pos = [lerp(a.pos[0], b.pos[0], k), lerp(a.pos[1], b.pos[1], k) + arc, lerp(a.pos[2], b.pos[2], k) + 200]; out.q = q4.slerp(a.q, b.q, k); out.s = a.s.map((v, j) => lerp(v, b.s[j], k)); out.layer = 'fly';
+    } else if (t < R.tFull) {
+      Object.assign(out, slotPose(R.slot, s.L)); out.layer = 'slot';
+      const n = pulledBy(i, t); out.fill = n / R.cap;
+      out.pull = n > 0 && t - R.times[n - 1] < 0.26; out.wait = !out.pull && R.wait.some(([a, b]) => t >= a && t < b);
+      const land = t - R.tLand; if (land < 0.3 && !RM.matches) { const b = 1 + Math.sin(land / 0.3 * Math.PI) * 0.16; out.s = out.s.map((v, j) => v * (j ? b : 2 - b)); }
+    } else if (t < R.tGone) {
+      Object.assign(out, slotPose(R.slot, s.L)); out.fill = 1; out.layer = 'fly';
+      const k = (t - R.tFull) / POP, pop = k < 0.3 ? 1 + Math.sin((k / 0.3) * Math.PI) * 0.22 : Math.max(0, 1 - ((k - 0.3) / 0.7) ** 1.6);
+      out.s = out.s.map((v) => v * pop); out.pos = [out.pos[0] + k * k * Lo.sw * 0.7, out.pos[1] + Math.max(0, k - 0.25) * Lo.sw * 2.4, out.pos[2] + 300];
+    } else return null;
+    if (s.mystery) out.grey = clamp(1 - (t - OPEN[i]) / 0.25, 0, 1) * (t < OPEN[i] + 0.25 ? 1 : 0);
+    return out;
+  }
+  const SAGE = [100, 128, 100].map(lin), SAGE_D = [74, 98, 76].map(lin), BAR = [82, 108, 84].map(lin), WELL = [52, 68, 54].map(lin), FELT = [222, 206, 182].map(lin);
+  function setSolid(M, q, sc, col, mode, P, axis, alpha = 1) {
+    const u = P_SO.u, R = m4.nrm(q), n = new Float32Array(9);
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) n[c * 3 + r] = R[c * 3 + r] / sc[c];
+    gl.uniformMatrix4fv(u.uM, false, M); gl.uniformMatrix3fv(u.uN, false, n); gl.uniform3fv(u.uCol, col); gl.uniform1i(u.uMode, mode);
+    gl.uniform4fv(u.uP, P || [1, COIL_Z, 0, 0]); gl.uniform3fv(u.uAxis, axis || [1, 0, 0]); gl.uniform1f(u.uAlpha, alpha);
+  }
+  function draw(mesh) { gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_INT, 0); }
+  function drawSpool(o) {
+    const s = SP[o.i], M = m4.trs(o.pos, o.q, o.s), axis = q4.rot(o.q, [1, 0, 0]);
+    setSolid(M, o.q, o.s, WOODL, 1, null, null, o.alpha); draw(M_CARD[s.L]);
+    const thick = o.layer === 'lot' ? 0.86 : 0.8 + o.fill * 0.28;
+    setSolid(M, o.q, o.s, COLLIN[COLS.indexOf(s.c)], 2, [thick, COIL_Z, o.grey, 0], axis, o.alpha); draw(M_COIL[s.L]);
+  }
+  const WOODL = [230, 200, 152].map(lin);
+
+  // ---- yarn: a strand from the stitch being pulled to its spool, leaving the toy outward first (never through it)
+  const yBuf = gl.createBuffer(), yVao = gl.createVertexArray();
+  gl.bindVertexArray(yVao); gl.bindBuffer(gl.ARRAY_BUFFER, yBuf); gl.bufferData(gl.ARRAY_BUFFER, 4 * 8 * 2 * 64, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+  gl.bindVertexArray(null);
+  const yData = new Float32Array(8 * 2 * 64);
+  function strand(p0, n0, p3, wdt, col, time) {
+    const k = Math.min(260, Math.hypot(p3[0] - p0[0], p3[1] - p0[1]) * 0.45 + 30);
+    const p1 = [p0[0] + n0[0] * k * 0.6, p0[1] + n0[1] * k * 0.6, p0[2] + Math.max(0, n0[2]) * k * 0.6], p2 = [p3[0], p3[1] + k * 0.7, p3[2] + 40];
+    const B = (t) => { const u = 1 - t; return [0, 1, 2].map((j) => u * u * u * p0[j] + 3 * u * u * t * p1[j] + 3 * u * t * t * p2[j] + t * t * t * p3[j]); };
+    let len = 0, prev = B(0); const segs = 63;
+    for (let s = 0; s <= segs; s++) {
+      const t = s / segs, p = B(t), a = B(Math.max(0, t - 0.01)), b = B(Math.min(1, t + 0.01)); let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      len += Math.hypot(p[0] - prev[0], p[1] - prev[1]); prev = p;
+      const sx = -dy, sy = dx, wob = RM.matches ? 0 : Math.sin(len * 0.05 - time * 9) * Math.sin(t * Math.PI) * wdt * 0.6;
+      for (const side of [-1, 1]) { const o = (s * 2 + (side > 0 ? 1 : 0)) * 8; yData.set([p[0] + sx * (side * wdt / 2 + wob), p[1] + sy * (side * wdt / 2 + wob), p[2], sx * side, sy * side, 0, (len + time * 120) / wdt, side], o); }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, yBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, yData);
+    gl.useProgram(P_YA.p); gl.uniformMatrix4fv(P_YA.u.uVP, false, VP); gl.uniform3fv(P_YA.u.uCol, col);
+    gl.bindVertexArray(yVao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, (segs + 1) * 2);
+  }
+
+  // a picture of one toy on its own, for the site's images: ?clear&pose=duck&yaw=-0.6&pitch=0.2&fill=0.9
+  const POSE = (() => { const m = /[?&]pose=(\w+)/.exec(location.search); if (!m) return null; const g = (k, d) => { const r = new RegExp(`[?&]${k}=(-?[\\d.]+)`).exec(location.search); return r ? +r[1] : d; }; return { name: m[1], yaw: g('yaw', -0.6), pitch: g('pitch', 0.2), fill: g('fill', 0.9), y: g('y', 0.5) }; })();
+  function posed() {
+    if (POSE.name === 'spool') { // a yarn-tile spool on its own: ?pose=spool&c=pink&L=2&fill=0.86
+      const c = (/[?&]c=(\w+)/.exec(location.search) || [])[1] || 'pink', L = +((/[?&]L=(\d)/.exec(location.search) || [])[1] || 2), i = SP.findIndex((o) => o.c === c && o.L === L);
+      const q = q4.mul(q4.ax(1, 0, 0, -POSE.pitch), q4.ax(0, 0, 1, POSE.yaw)), k = (Math.min(W, H) * POSE.fill) / (L + 0.2);
+      gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.useProgram(P_SO.p); gl.uniformMatrix4fv(P_SO.u.uVP, false, VP);
+      drawSpool({ i: i < 0 ? 0 : i, pos: world(W / 2, H * POSE.y, 0), q, s: [k, k, k], fill: 1, grey: 0, alpha: 1, layer: 'slot' });
+      document.documentElement.dataset.posed = 'spool'; return;
+    }
+    const G = SHOWN[POSE.name] || (SHOWN[POSE.name] = gpuToy(knit(TOYS[POSE.name], POSE.name === 'duck' ? LEVEL.scale : 0.86)));
+    if (G.last !== -1) { fillToy(G, 0, true); G.last = -1; }
+    const q = q4.mul(q4.ax(1, 0, 0, POSE.pitch), q4.ax(0, 1, 0, POSE.yaw)), k = (Math.min(W, H) * 0.5 * POSE.fill) / G.radius;
+    gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    drawToy(G, toyMatrix(G, world(W / 2, H * POSE.y, 400), k, q), q);
+    document.documentElement.dataset.posed = POSE.name;
+  }
+
+  // ---- one frame
+  let ss = null, last = 0, tau = 0, dprCap = 2, slowFrames = 0, winAt = -1, toyShown = 0, toyAtTime = 0, clock = 0;
+  const $chips = [...document.querySelectorAll('#chips li')];
+  const spin = { yaw: 0, pitch: 0, vy: 0, drag: false, x: 0, y: 0, t: 0 };
+  let played = false, calm = false; // calm: nobody has scrolled or touched for a while, so frames are drawn at half rate
+  function frame(now) {
+    if (POSE) return posed();
+    if (!played) played = playSome(8);
+    const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now; clock += RM.matches ? 0 : dt;
+    const target = storyAt(scrollY);
+    if (ss === null || RM.matches) ss = target; else ss += (target - ss) * (1 - Math.pow(0.0006, dt));
+    if (Math.abs(target - ss) < 0.0004) ss = target;
+    const s = ss; tau = tauAt(s);
+    const dark = darkMode() ? 1 : 0;
+
+    // which toy is on the turntable: the level's duck as it is played, then the finished duck, then the other toys
+    const won = tau >= TEND, ti = toyAt(s);
+    if (won && winAt < 0) winAt = now; if (!won) winAt = -1;
+    if (ti !== toyShown) { toyShown = ti; toyAtTime = now; }
+    $chips.forEach((li, k) => li.classList.toggle('on', k === Math.max(0, ti - 1)));
+    let G = GLV, whole = false, pop = 1;
+    if (won) {
+      const name = ti > 0 ? SHOW[ti - 1] : 'duck';
+      G = SHOWN[name] || GLV; whole = true;
+      const since = (now - (ti > 0 ? toyAtTime : winAt)) / 1000; pop = RM.matches ? 1 : back(since / 0.55);
+      if (!SHOWN[name]) G = GLV;
+    }
+    if (whole) { if (G.last !== -1) { fillToy(G, 0, true); G.last = -1; } }
+    else if (G.last !== tau) { fillToy(G, tau, false); G.last = tau; }
+
+    // the toy turns slowly; while the level is played it turns with the story (spools pull from the side facing you)
+    const heroK = clamp((0.42 - s) / 0.3, 0, 1);
+    if (!spin.drag) { spin.yaw += spin.vy * dt; spin.vy *= Math.exp(-3 * dt); if (heroK < 1) { spin.yaw *= Math.exp(-5 * dt * (1 - heroK)); spin.pitch *= Math.exp(-5 * dt); } }
+    let yaw = yawAt(tau) + spin.yaw + (RM.matches ? 0 : Math.sin(clock * 0.7) * 0.04 + heroK * clock * 0.22);
+    if (whole) yaw = (RM.matches ? -0.5 : clock * 0.45) + spin.yaw;
+    const qT = q4.mul(q4.ax(1, 0, 0, PITCH_V + spin.pitch), q4.ax(0, 1, 0, yaw));
+    const showK = ease(clamp((s - 6.12) / 0.45, 0, 1));
+    const tk = lerp(Lo.tk, Lo.stk, showK) * pop, tc = world(lerp(Lo.toy[0], Lo.show[0], showK), lerp(Lo.toy[1], Lo.show[1], showK), 400);
+    const MT = toyMatrix(G, tc, tk, qT);
+
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    // the backdrop and its rays
+    const rays = won ? 1 : clamp(0.16 + heroK * 0.84, 0, 1);
+    if (!CLEAR) {
+      gl.disable(gl.DEPTH_TEST); gl.useProgram(P_BG.p);
+      gl.uniform2f(P_BG.u.uRes, W, H); gl.uniform1f(P_BG.u.uDpr, DPR); gl.uniform1f(P_BG.u.uTime, RM.matches ? 0 : clock); gl.uniform1f(P_BG.u.uRays, rays); gl.uniform1f(P_BG.u.uDark, dark);
+      gl.uniform3f(P_BG.u.uToy, tc[0], tc[1], GLV.radius * tk / Math.max(0.2, pop));
+      gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+    // the lot and its spools, then the slot bar (open wells and locked ones); they step away once the toy is done
+    const away = 1 - showK, drop = showK * H * 0.08, flying = [], states = [];
+    if (away > 0.01) {
+      gl.useProgram(P_SO.p); gl.uniformMatrix4fv(P_SO.u.uVP, false, VP);
+      const lot = [Lo.lot[0], Lo.lot[1] - drop, Lo.lot[2]], bar = [Lo.bar[0], Lo.bar[1] - drop, Lo.bar[2]];
+      setSolid(m4.trs(lot, qLot, Lo.cs), qLot, [Lo.cs, Lo.cs, Lo.cs], SAGE, 0, null, null, away); draw(M_LOT);
+      for (let i = 0; i < NS; i++) { const o = spoolAt(i, tau); states.push(o); if (!o) continue; o.alpha = away; if (o.layer === 'fly') flying.push(o); else if (o.layer === 'lot') { o.pos[1] -= drop; drawSpool(o); } }
+      gl.useProgram(P_SO.p);
+      setSolid(m4.trs(bar, qBar, Lo.sw), qBar, [Lo.sw, Lo.sw, Lo.sw], BAR, 0, null, null, away); draw(M_BAR);
+      for (let k = 0; k < 7; k++) {
+        const o = q4.rot(qBar, [(k - 3) * Lo.sw, 0, 0.004 * Lo.sw]), p = [bar[0] + o[0], bar[1] + o[1], bar[2] + o[2]];
+        setSolid(m4.trs(p, qBar, Lo.sw * 0.8), qBar, [1, 1, 1], k < FREE_SLOTS ? WELL : FELT, k < FREE_SLOTS ? 3 : 0, null, null, away); draw(M_DISC);
+      }
+      for (const o of states) if (o && o.layer === 'slot') { o.pos[1] -= drop; drawSpool(o); }
+    }
+    // the toy
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    drawToy(G, MT, qT);
+    // the yarn being pulled
+    const pulls = [];
+    if (!whole) for (const o of states) {
+      if (!o || o.layer !== 'slot' || !o.pull) continue;
+      const R = RUN.S[o.i], n = pulledBy(o.i, tau), q = R.picks[n - 1], st = LVT.S[q];
+      const p0 = m4.pt(MT, [st.px + st.nx * 0.3, st.py + st.ny * 0.3, st.pz + st.nz * 0.3]), n0 = q4.rot(qT, [st.nx, st.ny, st.nz]);
+      const top = m4.pt(m4.trs(o.pos, o.q, o.s), [SP[o.i].L / 2 - 0.5, 0, COIL_Z + 0.2]);
+      pulls.push([p0, n0, top, COLLIN[COLS.indexOf(SP[o.i].c)]]);
+    }
+    gl.depthMask(false);
+    for (const [p0, n0, top, col] of pulls) strand(p0, n0, top, Math.max(2.2, tk * 0.34), col, clock);
+    gl.depthMask(true);
+    // spools on their way, over everything
+    gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(P_SO.p);
+    for (const o of flying) drawSpool(o);
+
+    overlay(s, states, whole, now, pop, showK, tc, tk);
+    // a slow device draws fewer pixels
+    if (dt > 0.034 && !calm) { if (++slowFrames > 45 && dprCap > 1) { dprCap = Math.max(1, dprCap - 0.5); slowFrames = 0; size(); } } else slowFrames = Math.max(0, slowFrames - 1);
+    // with reduced motion nothing moves by itself, so drawing stops until the reader scrolls
+    return !played || !RM.matches || Math.abs(target - ss) > 0.0004 || spin.drag;
+  }
+  // ---- what is drawn flat over the game: the hand that taps, badges on spools, the level card, "Well done!"
+  const FONT = (w, z) => `${w} ${z}px Fredoka, "Baloo 2", "Trebuchet MS", sans-serif`;
+  function rr(x, y, w, h, r) { ux.beginPath(); ux.moveTo(x + r, y); ux.arcTo(x + w, y, x + w, y + h, r); ux.arcTo(x + w, y + h, x, y + h, r); ux.arcTo(x, y + h, x, y, r); ux.arcTo(x, y, x + w, y, r); ux.closePath(); }
+  function felt(x, y, w, h, r, fill, edge) { ux.fillStyle = edge; rr(x, y + 3, w, h, r); ux.fill(); ux.fillStyle = fill; rr(x, y, w, h, r); ux.fill(); }
+  function padlock(x, y, z, open, alpha = 1, col = '#E9B23A') {
+    ux.save(); ux.globalAlpha = alpha; ux.translate(x, y); ux.scale(z, z);
+    ux.lineWidth = 2.6; ux.strokeStyle = '#7A5418'; ux.lineCap = 'round';
+    ux.beginPath(); ux.arc(0, -3 - open * 3, 4.6, Math.PI, 0); ux.lineTo(4.6, -1 - open * 3); ux.stroke();
+    ux.beginPath(); ux.moveTo(-4.6, -3 - open * 3); ux.lineTo(-4.6, open ? -6 : -1); ux.stroke();
+    ux.fillStyle = '#7A5418'; rr(-7, -1.5, 14, 11, 3); ux.fill(); ux.fillStyle = col; rr(-6.2, -2.4, 12.4, 10.2, 2.6); ux.fill();
+    ux.fillStyle = '#7A5418'; ux.beginPath(); ux.arc(0, 2.2, 1.6, 0, Math.PI * 2); ux.fill(); ux.fillRect(-0.7, 2.4, 1.4, 3);
+    ux.restore();
+  }
+  function keyIcon(x, y, z, alpha = 1) {
+    ux.save(); ux.globalAlpha = alpha; ux.translate(x, y); ux.scale(z, z); ux.rotate(-0.6);
+    ux.fillStyle = '#7A5418'; ux.beginPath(); ux.arc(-5, 0, 5.2, 0, Math.PI * 2); ux.fill(); rr(-1, -1.9, 12, 3.8, 1.5); ux.fill(); ux.fillRect(6, 1, 2.2, 4); ux.fillRect(9.4, 1, 2, 3);
+    ux.fillStyle = '#F1C04C'; ux.beginPath(); ux.arc(-5, 0, 4, 0, Math.PI * 2); ux.fill(); rr(-1, -1.1, 11.2, 2.2, 1); ux.fill();
+    ux.fillStyle = '#7A5418'; ux.beginPath(); ux.arc(-5, 0, 1.6, 0, Math.PI * 2); ux.fill();
+    ux.restore();
+  }
+  // the game's tutorial hand
+  function hand(x, y, z, press, alpha) {
+    ux.save(); ux.globalAlpha = alpha; ux.translate(x, y); ux.scale(z * (1 - press * 0.12), z * (1 - press * 0.12)); ux.rotate(-0.42);
+    ux.fillStyle = 'rgba(60, 36, 18, .25)'; ux.beginPath(); ux.ellipse(3, 30, 14, 5, 0, 0, Math.PI * 2); ux.fill();
+    const path = () => {
+      ux.beginPath(); ux.moveTo(-4, 0); ux.quadraticCurveTo(-4, -4, 0, -4); ux.quadraticCurveTo(4, -4, 4, 0); ux.lineTo(4, 12);
+      ux.quadraticCurveTo(8.5, 9.5, 11, 13); ux.quadraticCurveTo(15.5, 11, 17, 15.5); ux.quadraticCurveTo(21.5, 14, 22, 19);
+      ux.lineTo(22, 26); ux.quadraticCurveTo(21, 36, 11, 38); ux.lineTo(2, 38); ux.quadraticCurveTo(-6, 36, -9, 27); ux.lineTo(-13, 19);
+      ux.quadraticCurveTo(-14.5, 15, -10.5, 15); ux.quadraticCurveTo(-7, 15.5, -4, 21); ux.closePath();
+    };
+    ux.fillStyle = '#C98F62'; ux.translate(0, 2); path(); ux.fill(); ux.translate(0, -2);
+    ux.fillStyle = '#FFE9D2'; path(); ux.fill();
+    ux.strokeStyle = 'rgba(150, 100, 60, .55)'; ux.lineWidth = 1.4; ux.beginPath(); ux.moveTo(4, 16); ux.lineTo(4, 22); ux.moveTo(11, 17); ux.lineTo(11, 22); ux.moveTo(17, 19); ux.lineTo(17, 23); ux.stroke();
+    ux.restore();
+    if (press > 0) { ux.save(); ux.globalAlpha = alpha * press; ux.strokeStyle = 'rgba(255, 246, 225, .95)'; ux.lineWidth = 3; ux.beginPath(); ux.arc(x, y, z * (8 + (1 - press) * 10), 0, Math.PI * 2); ux.stroke(); ux.restore(); }
+  }
+  const CONF = Array.from({ length: 70 }, (_, i) => [rnd(i * 3 + 1) * 2 - 1, rnd(i * 5 + 2), rnd(i * 7 + 3), ['#FF5FA2', '#FFB52E', '#5FD16A', '#2CCFC0', '#4FA2FF', '#A173FF', '#FFE08A'][i % 7], rnd(i * 11)]);
+  function overlay(s, states, whole, now, pop, showK, tc, tk) {
+    ux.setTransform(DPR, 0, 0, DPR, 0, 0); ux.clearRect(0, 0, W, H);
+    if (CLEAR) return;
+    const cs = Lo.cs, sw = Lo.sw, t = tau;
+    // the locked slots
+    const away = 1 - showK, drop = showK * H * 0.08;
+    if (away > 0.01) for (let k = FREE_SLOTS; k < 7; k++) { const o = q4.rot(qBar, [(k - 3) * sw, 0, 0]), p = project([Lo.bar[0] + o[0], Lo.bar[1] + o[1] - drop]); padlock(p[0], p[1] + 1, sw / 34, 0, 0.9 * away); }
+    // badges on the lot: a "?" on a mystery spool, the gold key and its lock
+    for (const o of states) {
+      if (!o || o.layer !== 'lot') continue;
+      const sp = SP[o.i], p = project(m4.pt(m4.trs(o.pos, o.q, o.s), [0, 0, COIL_Z + 0.25]));
+      if (o.grey > 0.02) {
+        const z = cs * 0.3 * (o.grey < 1 ? back(o.grey) : 1);
+        ux.save(); ux.globalAlpha = Math.min(1, o.grey * 1.4); ux.fillStyle = 'rgba(58, 46, 40, .82)'; ux.beginPath(); ux.arc(p[0], p[1], z, 0, Math.PI * 2); ux.fill();
+        ux.fillStyle = '#FFF6EA'; ux.font = FONT(700, z * 1.45); ux.textAlign = 'center'; ux.textBaseline = 'middle'; ux.fillText('?', p[0], p[1] + z * 0.08); ux.restore();
+      }
+      if (sp.lock) { const k = KEYAT[sp.lock] ?? Infinity, open = clamp((t - k) / 0.35, 0, 1); if (open < 1) padlock(p[0], p[1], cs / 30 * (1 + Math.sin(open * Math.PI) * 0.3), open > 0 ? 1 : 0, 1 - open * open); }
+      if (sp.key) keyIcon(p[0], p[1], cs / 32);
+    }
+    // a spool that waits for its colour
+    for (const o of states) {
+      if (!o || o.layer !== 'slot' || !o.wait) continue;
+      const p = project(m4.pt(m4.trs(o.pos, o.q, o.s), [SP[o.i].L / 2 + 0.2, 0, COIL_Z])), r = sw * 0.24;
+      ux.save(); felt(p[0] - r * 1.5, p[1] - r * 2.6, r * 3, r * 1.7, r * 0.85, '#FFF8EE', 'rgba(150, 110, 70, .5)');
+      ux.fillStyle = '#86644A'; for (let d = 0; d < 3; d++) { const b = RM.matches ? 0 : Math.max(0, Math.sin(clock * 5 - d * 0.7)) * r * 0.18; ux.beginPath(); ux.arc(p[0] + (d - 1) * r * 0.75, p[1] - r * 1.75 - b, r * 0.2, 0, Math.PI * 2); ux.fill(); }
+      ux.restore();
+    }
+    // the hand that taps (the story's taps, not the ones at the end, which go by themselves)
+    for (const [i, at] of LEVEL.taps) {
+      if (t < at - 0.8 || t > at + 0.35 || s < 0.42) continue;
+      const p0 = lotPose(i), p = project(m4.pt(m4.trs(p0.pos, p0.q, p0.s), [0, 0, COIL_Z]));
+      const come = ease(clamp((t - (at - 0.8)) / 0.5, 0, 1)), press = clamp(1 - Math.abs(t - at) / 0.14, 0, 1), alpha = Math.min(come, clamp((at + 0.35 - t) / 0.2, 0, 1));
+      hand(p[0] + (1 - come) * cs * 1.6, p[1] + cs * 0.15 + (1 - come) * cs * 1.2, cs / 26, press, alpha);
+    }
+    // the level card, with how much of the toy is left
+    const done = whole ? 1 : clamp((RUN.rem.reduce((a, r) => a + (r <= t ? 1 : 0), 0)) / LVT.N, 0, 1);
+    if (s < 6.4 && !whole) {
+      const [ax, ay, aw] = Lo.area, z = clamp(Math.min(W, H) / 640, 0.75, 1.15), w = 132 * z, h = 34 * z, x = wide ? ax + aw / 2 - w / 2 : ax + aw / 2 - w / 2, y = ay + 2;
+      const al = clamp((s - 0.2) / 0.3, 0, 1) * clamp((6.4 - s) / 0.2, 0, 1);
+      if (al > 0) {
+        ux.save(); ux.globalAlpha = al;
+        felt(x, y, w, h, h / 2, '#FFF8EE', '#D9B896');
+        ux.fillStyle = '#6B4A2E'; ux.font = FONT(700, 17 * z); ux.textAlign = 'center'; ux.textBaseline = 'middle'; ux.fillText(`Level ${LEVEL.number}`, x + w / 2, y + h * 0.54);
+        const bw = w * 0.86, bx = x + (w - bw) / 2, by = y + h + 9 * z;
+        ux.fillStyle = 'rgba(107, 74, 46, .25)'; rr(bx, by, bw, 8 * z, 4 * z); ux.fill();
+        ux.fillStyle = '#7DB06A'; rr(bx, by, Math.max(8 * z, bw * done), 8 * z, 4 * z); ux.fill();
+        ux.restore();
+      }
+    }
+    // "Well done!" with confetti, when the last stitch is off
+    if (whole && s < 6.75 && winAt > 0) {
+      const k = (now - winAt) / 1000, al = clamp((6.75 - s) / 0.25, 0, 1), z = clamp(Math.min(W, H) / 560, 0.8, 1.4);
+      const cx = tc[0], cy = H - tc[1] - GLV.radius * tk * 1.02 - 6;
+      if (!RM.matches) for (const [dx, dy, sp, col, r0] of CONF) {
+        const tt = k * (0.7 + sp * 0.6) - r0 * 0.25; if (tt <= 0 || tt > 2.6) continue;
+        const x = cx + dx * GLV.radius * tk * 2.1 * Math.min(1, tt * 1.6), y = cy + (-120 * (0.4 + dy)) * tt + 260 * tt * tt;
+        ux.save(); ux.globalAlpha = al * clamp(2.6 - tt, 0, 1); ux.translate(x, y); ux.rotate(tt * 6 + r0 * 6); ux.fillStyle = col; ux.fillRect(-4 * z, -2.2 * z, 8 * z, 4.4 * z); ux.restore();
+      }
+      const b = RM.matches ? 1 : back(k / 0.5), w = 210 * z, h = 52 * z;
+      ux.save(); ux.globalAlpha = al; ux.translate(cx, cy); ux.scale(b, b); ux.rotate(-0.03);
+      ux.fillStyle = '#B9472F'; ux.beginPath(); ux.moveTo(-w / 2 - 22 * z, 8 * z); ux.lineTo(-w / 2 + 6 * z, 8 * z); ux.lineTo(-w / 2 + 6 * z, h * 0.85); ux.lineTo(-w / 2 - 22 * z, h * 0.85); ux.lineTo(-w / 2 - 12 * z, h * 0.46); ux.closePath(); ux.fill();
+      ux.beginPath(); ux.moveTo(w / 2 + 22 * z, 8 * z); ux.lineTo(w / 2 - 6 * z, 8 * z); ux.lineTo(w / 2 - 6 * z, h * 0.85); ux.lineTo(w / 2 + 22 * z, h * 0.85); ux.lineTo(w / 2 + 12 * z, h * 0.46); ux.closePath(); ux.fill();
+      felt(-w / 2, -h / 2 + 6 * z, w, h, 16 * z, '#E2705A', '#A84E3C');
+      ux.setLineDash([6 * z, 5 * z]); ux.strokeStyle = 'rgba(255, 236, 220, .7)'; ux.lineWidth = 2 * z; rr(-w / 2 + 6 * z, -h / 2 + 12 * z, w - 12 * z, h - 12 * z, 11 * z); ux.stroke(); ux.setLineDash([]);
+      ux.fillStyle = '#FFF6EC'; ux.font = FONT(700, 27 * z); ux.textAlign = 'center'; ux.textBaseline = 'middle'; ux.fillText('Well done!', 0, 6 * z + 1);
+      ux.restore();
+    }
+  }
+
+  // ---- on a computer, the toy can be turned with the mouse at the top of the page (the game's own drag to turn)
+  const FINE = matchMedia('(hover: hover) and (pointer: fine)');
+  function overToy(x, y) { return Math.hypot(x - Lo.toy[0], y - Lo.toy[1]) < GLV.radius * Lo.tk * 1.05; }
+  addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || !FINE.matches || (ss || 0) > 0.35 || e.button !== 0) return;
+    if (e.target.closest && e.target.closest('a, button, .card, .hero-copy, header')) return;
+    if (!overToy(e.clientX, e.clientY)) return;
+    spin.drag = true; spin.x = e.clientX; spin.y = e.clientY; spin.t = performance.now(); spin.vy = 0; e.preventDefault(); kick();
+  });
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    if (spin.drag) {
+      const now = performance.now(), dx = e.clientX - spin.x, dy = e.clientY - spin.y, d = Math.max(8, now - spin.t) / 1000;
+      spin.yaw += dx * 0.011; spin.pitch = clamp(spin.pitch + dy * 0.006, -0.5, 0.7); spin.vy = spin.vy * 0.4 + (dx * 0.011 / d) * 0.6;
+      spin.x = e.clientX; spin.y = e.clientY; spin.t = now; kick();
+    }
+    document.documentElement.style.cursor = spin.drag ? 'grabbing' : (ss || 0) < 0.35 && FINE.matches && overToy(e.clientX, e.clientY) && !(e.target.closest && e.target.closest('a, button, .card, .hero-copy, header')) ? 'grab' : '';
+  }, { passive: true });
+  addEventListener('pointerup', () => { if (spin.drag) { spin.drag = false; kick(); } });
+
+  // the toy keeps turning on its own; after ten quiet seconds it is drawn at 30 frames a second, which saves battery
+  let raf = 0, lastInput = performance.now(), lastDraw = 0;
+  function loop(now) {
+    raf = 0; if (document.hidden && played) return;
+    calm = played && now - lastInput > 10000;
+    if (calm && now - lastDraw < 30) { raf = requestAnimationFrame(loop); return; }
+    lastDraw = now; if (frame(now)) raf = requestAnimationFrame(loop);
+  }
+  function kick() { lastInput = performance.now(); if (!raf) raf = requestAnimationFrame(loop); }
+  addEventListener('resize', () => { size(); kick(); });
+  addEventListener('scroll', kick, { passive: true });
+  addEventListener('pointerdown', kick, { passive: true });
+  addEventListener('load', () => { measure(); kick(); });
+  document.addEventListener('visibilitychange', kick);
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); document.documentElement.classList.add('still'); });
+  size();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); kick(); });
+  kick();
+  // the other toys are knitted while the page is idle
+  const todo = SHOW.filter((n) => !SHOWN[n]);
+  const later = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 900 }) : (f) => setTimeout(f, 60);
+  (function next() { const n = todo.shift(); if (!n) return; later(() => { SHOWN[n] = gpuToy(knit(TOYS[n], 0.86)); if (!raf) raf = requestAnimationFrame(loop); next(); }); })();
+  // for checking the page: jump straight to where the scroll is (no easing), and read the state
+  const yAt = (st) => { for (let k = 1; k < marks.length; k++) if (st <= marks[k][1]) { const [y0, s0] = marks[k - 1], [y1, s1] = marks[k]; return y0 + (y1 - y0) * (st - s0) / Math.max(1e-6, s1 - s0); } return marks[marks.length - 1][0]; };
+  window.__tapestry = { jump() { ss = null; last = 0; kick(); }, go(st) { scrollTo({ top: Math.max(0, yAt(st)), behavior: 'instant' }); ss = null; last = 0; kick(); }, state: () => ({ s: ss, tau, tEnd: TEND, played, N: LVT.N, errors: RUN.errors, toys: Object.keys(SHOWN), dpr: DPR, stitches: GLV.count, marks }) };
+})();
+</script>
+
+</body>
+</html>
